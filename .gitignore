@@ -1,0 +1,25 @@
+node_modules/
+.next/
+.manticore/
+.orig/
+.unused/
+shots/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+# рабочие заготовки каталога: исходный набор и распознанные надписи
+data/ocr.json
+data/products.abo.json
+data/images.json
+data/hidden.json
+data/swap.json
+data/dict.json
+data/*.xlsx
+scripts/catalog.mjs
+scripts/images.mjs
+scripts/brands.mjs
+scripts/clean.py
+.abo/
+# локальный движок поиска на Windows
+manticore.conf
+scripts/engine.mjs

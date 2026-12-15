@@ -1,0 +1,188 @@
+"use client";
+// Вся имитация кабинета: дилеры, заказы, документы, корзины. Живёт в браузере посетителя, через сутки собирается заново.
+import { useSyncExternalStore } from "react";
+import POOL from "./pool.json";
+import { calc, type Line, type Price } from "./promo";
+import type { Item } from "./state";
+
+export const DAY = 864e5;
+export type P = (typeof POOL)[number];
+export const pool = POOL as P[];
+export type Role = "dealer" | "manager" | "guest";
+export type Status = "check" | "ok" | "ship" | "done" | "no";
+export const STATUS: Record<Status, string> = { check: "На согласовании", ok: "Счёт выставлен", ship: "Отправлен", done: "Получен", no: "Отменён" };
+export const STEPS: Status[] = ["check", "ok", "ship", "done"];
+export type OLine = Line & { price: number; note: string };
+export type Order = {
+  no: string; dealer: string; at: number; src: "сайт" | "1С" | "менеджер"; status: Status; lines: OLine[]; sum: number;
+  way: string; address: string; comment: string; own: string; over?: boolean;
+  shipAt?: number; carrier?: string; track?: string; upd?: string; due?: number; paidAt?: number;
+};
+export type Dealer = { id: string; name: string; inn: string; kpp: string; city: string; type: Price; limit: number; days: number; mail: string; access: "активен" | "не входил" | "нет доступа"; addr: string[]; contact: string };
+export type Request = { id: string; name: string; inn: string; contact: string; phone: string; at: number; state: "new" | "ok" | "no" };
+export type Person = { name: string; role: string; mail: string; on: boolean };
+export type DB = {
+  v: number; born: number; role: Role; dealer: string; view: boolean; last: number;
+  dealers: Dealer[]; orders: Order[]; requests: Request[]; people: Record<string, Person[]>;
+  carts: Record<string, Line[]>; fav: Line[]; asks: { what: string; at: number }[];
+};
+export const ME = ["zav", "snab"]; // обе организации одного закупщика
+export const SELLER = { name: "ООО «ИнструментОпт»", inn: "0000000017", kpp: "000001001", addr: "660000, г. Красноярск, ул. Примерная, 1" };
+export const MANAGER = { name: "Ирина Соколова", post: "Ваш менеджер", phone: "+7 000 000-00-17", mail: "sokolova@example.ru" };
+
+const V = 3, KEY = "b2b-demo-v5";
+const D = (id: string, name: string, n: number, city: string, type: Price, limit: number, days: number, access: Dealer["access"], contact: string): Dealer =>
+  ({ id, name, inn: "00000001" + n, kpp: "000001001", city, type, limit, days, mail: `${id}@example.ru`, access, contact, addr: [`г. ${city}, ул. Складская, ${n - 10}`, `г. ${city}, пр. Примерный, ${n}, магазин`] });
+const DEALERS: Dealer[] = [
+  D("zav", "ООО «Мастерская на Заводской»", 21, "Красноярск", "a", 600000, 30, "активен", "Павел Андреев"),
+  D("snab", "ООО «Заводская Снаб»", 22, "Ачинск", "b", 250000, 14, "активен", "Павел Андреев"),
+  D("kvarc", "ООО «Кварц-Крепёж»", 23, "Новосибирск", "a", 500000, 30, "активен", "Олег Пак"),
+  D("sever", "ИП Северов А. А.", 24, "Норильск", "b", 150000, 14, "активен", "Антон Северов"),
+  D("baza", "ООО «Стройбаза 12»", 25, "Абакан", "b", 300000, 21, "не входил", "Мария Титова"),
+  D("doma", "ООО «Всё для дома»", 26, "Иркутск", "a", 400000, 30, "активен", "Инна Ким"),
+  D("les", "ООО «Леспромторг»", 27, "Канск", "b", 200000, 14, "нет доступа", "Игорь Лис"),
+  D("vostok", "ООО «Восток-Инструмент»", 28, "Чита", "a", 350000, 30, "не входил", "Денис Юн"),
+];
+const CARRIERS = ["ТК «Вектор»", "ТК «Сибирь-Экспресс»"];
+
+function build(): DB {
+  let s = 20261215;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  const d0 = new Date(); d0.setHours(10, 20, 0, 0);
+  const now = d0.getTime(), orders: Order[] = [];
+  DEALERS.forEach((d, di) => {
+    // постоянный набор дилера: берёт его примерно раз в месяц, поэтому «Пора дозаказать» считается, а не придумано
+    const own = pool.filter((_, i) => i % DEALERS.length === di || (i * 7) % DEALERS.length === di), reg = own.slice(2, 8);
+    const ages = di < 2 ? [0, 2, 5, 12, 19, 45, 61, 83, 108, 139, 166, 201, 240, 287, 330] : [di === 2 || di === 5 ? 0 : 3, 8, 16, 47, 78, 120, 170];
+    ages.forEach((age, k) => {
+      const at = now - age * DAY - Math.floor(rnd() * 7) * 36e5 * (age ? 1 : 0.2);
+      const old = k >= 5, set = new Map<number, P>();
+      if ([5, 6, 7, 9].includes(k)) reg.forEach((p) => set.set(p.id, p));
+      for (let n = 4 + Math.floor(rnd() * 5); n > 0; n--) { const p = pick(old ? own : own.slice(8)); set.set(p.id, p); }
+      const lines: OLine[] = [...set.values()].map((p) => ({ ...poolLine(p.id, p.pack * (1 + Math.floor(rnd() * (p.r > 2500 ? 3 : 8)))), price: p[d.type], note: "" }));
+      const status: Status = k === 0 ? "check" : k === 1 ? "ok" : k <= 3 && age < 20 ? "ship" : k === 8 ? "no" : "done";
+      const o: Order = {
+        no: "", dealer: d.id, at, src: k % 3 === 1 ? "1С" : "сайт", status, lines, sum: lines.reduce((a, l) => a + l.q * l.price, 0),
+        way: k % 4 === 2 ? "Самовывоз" : "Транспортная компания", address: d.addr[k % 2], comment: "", own: k % 3 ? "" : `З-${140 - k}`,
+      };
+      if (status === "ship" || status === "done") {
+        o.shipAt = Math.min(at + 2 * DAY, now - 36e5); o.due = o.shipAt + d.days * DAY;
+        if (o.way !== "Самовывоз") { o.carrier = pick(CARRIERS); if (k !== 2 || di % 2) o.track = String(40000000 + Math.floor(rnd() * 9e6)); }
+        if (age > 40 && !(k === 5 && di % 3 === 0)) o.paidAt = Math.min(o.due - DAY * 2, now - DAY);
+      }
+      orders.push(o);
+    });
+  });
+  orders.sort((x, y) => x.at - y.at).forEach((o, i) => { o.no = String(3100 + i * 3); if (o.shipAt) o.upd = `УП-${1200 + i}`; });
+  orders.reverse();
+  return {
+    v: V, born: Date.now(), role: "dealer", dealer: "zav", view: false, last: Date.now(), dealers: DEALERS, orders,
+    requests: [{ id: "r1", name: "ООО «Мастер-Двор»", inn: "0000000131", contact: "Алексей Рябов", phone: "+7 000 000-00-31", at: now - DAY, state: "new" }],
+    people: Object.fromEntries(DEALERS.map((d) => [d.id, [{ name: d.contact, role: "Закупщик", mail: d.mail, on: true }, { name: "Елена Орлова", role: "Бухгалтер, только документы", mail: `buh-${d.id}@example.ru`, on: true }]])),
+    carts: {}, fav: [], asks: [],
+  };
+}
+
+let db: DB | null = null;
+const subs = new Set<() => void>();
+function get(): DB {
+  if (db) return db;
+  try { const x = JSON.parse(localStorage.getItem(KEY) ?? "null") as DB | null; if (x?.v === V && Date.now() - x.born < DAY) return (db = x); } catch { /* без хранилища */ }
+  return (db = build());
+}
+export function update(f: (d: DB) => Partial<DB>) {
+  const d = get(); db = { ...d, ...f(d) };
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* без хранилища */ }
+  subs.forEach((x) => x());
+}
+const sub = (f: () => void) => {
+  subs.add(f);
+  const other = (e: StorageEvent) => { if (e.key === KEY) { db = null; f(); } }; // соседняя вкладка
+  addEventListener("storage", other);
+  return () => { subs.delete(f); removeEventListener("storage", other); };
+};
+/** null — пока страница не ожила в браузере: даты считаются от сегодняшнего дня посетителя */
+export const useDemo = (): DB | null => useSyncExternalStore(sub, get, () => null);
+export const reset = () => { db = build(); update(() => ({})); };
+
+/* короткое сообщение внизу экрана */
+let msg = ""; let timer = 0; const tsubs = new Set<() => void>();
+export function say(t: string) { msg = t; tsubs.forEach((f) => f()); clearTimeout(timer); timer = window.setTimeout(() => { msg = ""; tsubs.forEach((f) => f()); }, 3500); }
+export const useSay = () => useSyncExternalStore((f) => { tsubs.add(f); return () => { tsubs.delete(f); }; }, () => msg, () => "");
+
+/* расчёты */
+export const dealerOf = (d: DB, id = d.dealer) => d.dealers.find((x) => x.id === id) ?? d.dealers[0];
+export const typeOf = (d: DB | null): "a" | "b" | "r" => (!d ? "a" : d.role === "guest" ? "r" : dealerOf(d).type);
+/** сотрудник, который смотрит кабинет дилера, заказать не может */
+export const canBuy = (d: DB | null) => !!d && d.role !== "guest" && !d.view;
+export const owes = (o: Order) => !!o.upd && !o.paidAt;
+export const debtOf = (d: DB, id = d.dealer) => d.orders.reduce((s, o) => s + (o.dealer === id && owes(o) ? o.sum : 0), 0);
+export const lateOf = (d: DB, id = d.dealer) => d.orders.reduce((s, o) => s + (o.dealer === id && owes(o) && o.due! < Date.now() ? o.sum : 0), 0);
+export const ordersOf = (d: DB, id = d.dealer) => d.orders.filter((o) => o.dealer === id);
+const cartKey = (d: DB) => (d.role === "manager" ? "m:" + d.dealer : "me"); // у закупщика одна корзина на обе организации
+const NONE: Line[] = [];
+export const cartOf = (d: DB | null) => (d && d.carts[cartKey(d)]) || NONE;
+
+/* действия */
+export const toLine = (p: Item, q: number): Line => ({ id: p.id, sku: p.sku, name: p.name, img: p.img, sub: p.sub, pack: p.pack, q, a: p.price_a, b: p.price_b, r: p.retail });
+export const poolLine = (id: number, q: number): Line => { const p = pool.find((x) => x.id === id)!; return { id, sku: p.sku, name: p.name, img: p.img, sub: p.sub, pack: p.pack, q, a: p.a, b: p.b, r: p.r }; };
+export const fit = (q: number, pack: number) => Math.min(99990, Math.max(pack, Math.ceil((q || 0) / pack) * pack));
+const setCart = (f: (c: Line[]) => Line[]) => update((d) => ({ carts: { ...d.carts, [cartKey(d)]: f(cartOf(d)) } }));
+export function addLines(ls: Line[], quiet = false) {
+  if (!canBuy(get())) { say(get().role === "guest" ? "Заказ доступен после регистрации" : "В режиме просмотра заказать нельзя"); return false; }
+  setCart((c) => {
+    const n = [...c];
+    for (const l of ls) { const i = n.findIndex((x) => x.id === l.id), q = fit(l.q, l.pack); if (i < 0) n.push({ ...l, q }); else n[i] = { ...n[i], q: fit(n[i].q + q, l.pack) }; }
+    return n;
+  });
+  if (!quiet) say(ls.length === 1 ? "Добавлено в корзину" : `Добавлено позиций: ${ls.length}`);
+  return true;
+}
+export const setQty = (id: number, q: number) => setCart((c) => c.map((l) => (l.id === id ? { ...l, q: fit(q, l.pack) } : l)));
+export const dropLines = (ids: number[]) => setCart((c) => c.filter((l) => !ids.includes(l.id)));
+export const toggleFav = (ls: Line[], on?: boolean) => update((d) => {
+  const has = (l: Line) => d.fav.some((x) => x.id === l.id), add = on ?? !ls.every(has);
+  return { fav: add ? [...d.fav, ...ls.filter((l) => !has(l))] : d.fav.filter((x) => !ls.some((l) => l.id === x.id)) };
+});
+export function place(o: Pick<Order, "way" | "address" | "comment" | "own">): string {
+  const d = get(), me = dealerOf(d), { rows, sum } = calc(cartOf(d), me.type), no = String(Math.max(...d.orders.map((x) => Number(x.no))) + 3), mgr = d.role === "manager";
+  const order: Order = {
+    ...o, no, dealer: me.id, at: Date.now(), src: mgr ? "менеджер" : "сайт", status: mgr ? "ok" : "check", sum, over: debtOf(d) + sum > me.limit,
+    lines: rows.map(({ l, q, price, note }) => ({ ...l, q, price, note })),
+  };
+  update((x) => ({ orders: [order, ...x.orders], carts: { ...x.carts, [cartKey(x)]: [] } }));
+  return no;
+}
+export const patch = (no: string, f: (o: Order, d: DB) => Partial<Order>) => update((d) => ({ orders: d.orders.map((o) => (o.no === no ? { ...o, ...f(o, d) } : o)) }));
+export const approve = (no: string) => patch(no, () => ({ status: "ok" }));
+export const ship = (no: string) => patch(no, (o, d) => ({ status: "ship", shipAt: Date.now(), upd: `УП-${1200 + d.orders.filter((x) => x.upd).length * 2}`, due: Date.now() + dealerOf(d, o.dealer).days * DAY, carrier: o.way === "Самовывоз" ? undefined : CARRIERS[0] }));
+/** повтор заказа: в корзину идут сегодняшние цены, акции пересчитает корзина */
+export const again = (ls: OLine[]) => { const m = new Map<number, Line>(); for (const { price: _p, note: _n, ...l } of ls) m.set(l.id, { ...l, q: l.q + (m.get(l.id)?.q ?? 0) }); return addLines([...m.values()]); };
+
+/** Покупки дилера по отгрузкам и товары, которые пора взять снова: обычный промежуток 7–90 дней, прошло в 1,2–3 раза больше */
+export function purchases(d: DB, id = d.dealer) {
+  const m = new Map<number, { l: OLine; q: number; sum: number; times: number[]; lastQ: number }>();
+  for (const o of ordersOf(d, id)) if (o.shipAt) for (const l of o.lines.filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i)) {
+    const same = o.lines.filter((x) => x.id === l.id), q = same.reduce((s, x) => s + x.q, 0); // акция могла разбить товар на две строки
+    const x = m.get(l.id) ?? { l, q: 0, sum: 0, times: [], lastQ: q };
+    x.q += q; x.sum += same.reduce((s, y) => s + y.q * y.price, 0); x.times.push(o.shipAt); m.set(l.id, x);
+  }
+  const all = [...m.values()].map((x) => {
+    const t = x.times.sort((a, b) => a - b), gap = t.length > 1 ? (t.at(-1)! - t[0]) / (t.length - 1) / DAY : 0, since = (Date.now() - t.at(-1)!) / DAY;
+    return { ...x, last: t.at(-1)!, gap: Math.round(gap), since: Math.round(since), due: t.length > 2 && gap >= 7 && gap <= 90 && since > gap * 1.2 && since < gap * 3 };
+  });
+  return { all: all.sort((a, b) => b.last - a.last || b.sum - a.sum), due: all.filter((x) => x.due) };
+}
+
+/* вид */
+export const rub = (n: number) => n.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " ₽";
+export const day = (t: number) => new Date(t).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+export const num = (n: number) => n.toLocaleString("ru-RU");
+export const word = (n: number, a: string, b: string, c: string) => { const x = n % 10, y = n % 100; return x === 1 && y !== 11 ? a : x >= 2 && x <= 4 && (y < 10 || y > 20) ? b : c; };
+export function pay(o: Order): [string, string] {
+  if (o.status === "no") return ["", ""];
+  if (o.paidAt) return [`Оплачен ${day(o.paidAt)}`, "good"];
+  if (!o.due) return ["Оплата после отгрузки", ""];
+  const n = Math.ceil((Date.now() - o.due) / DAY);
+  return n > 0 ? [`Просрочен на ${n} ${word(n, "день", "дня", "дней")}`, "bad"] : [`Оплатить до ${day(o.due)}`, ""];
+}

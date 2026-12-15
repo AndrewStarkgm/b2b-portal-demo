@@ -1,0 +1,9 @@
+.git
+node_modules
+.next
+.manticore
+.orig
+.unused
+.abo
+shots
+docs

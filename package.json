@@ -1,0 +1,29 @@
+{
+  "name": "b2b-portal-demo",
+  "description": "Демо оптового B2B-портала: кабинет дилера на Next.js и поиск на Manticore",
+  "homepage": "https://goodmg.ru/demo/b2b",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "node scripts/seed.mjs",
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "bench": "node scripts/bench.mjs",
+    "check": "node scripts/parse.mjs && node scripts/check.mjs && node scripts/portal.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "mysql2": "^3.26.7",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.66.0",
+    "typescript": "^7.0.2"
+  }
+}

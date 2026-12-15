@@ -1,0 +1,110 @@
+// Проверка портала на запущенном демо: node scripts/portal.mjs — галочки, корзина, файл, заказ, согласование, роли. Снимки в shots/.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { chromium } from "playwright-core";
+const U = process.env.DEMO_URL ?? "http://localhost:3100/demo/b2b";
+const br = await chromium.launch({ channel: "chrome", headless: true });
+const cx = await br.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }), p = await cx.newPage(), bad = [];
+p.on("console", (m) => { if (m.type() === "error") bad.push(m.text()); }); p.on("pageerror", (e) => bad.push(String(e))); p.on("response", (r) => { if (r.status() >= 400) bad.push(r.status() + " " + r.url()); });
+const n = (s) => Number(s.replace(/[^\d,]/g, "").replace(",", ".")), ok = (t) => console.log("✓", t), txt = (s) => p.locator(s).first().innerText();
+const shot = (name, full = false) => p.screenshot({ path: `shots/${name}.png`, fullPage: full });
+const go = async (u) => { await p.goto(U + u); await p.waitForTimeout(700); };
+const role = async (r) => { await p.locator(".strip [role=group] button", { hasText: r }).click(); await p.waitForTimeout(600); };
+const tot = async (t) => n(await p.locator(".tots div", { hasText: t }).first().locator("dd").innerText());
+const cartN = () => p.locator(".clist li").count();
+
+// 1. галочки
+await go("/?cat=1");
+for (const u of ["/", "/?cat=1", "/?cat=7", "/?cat=9", "/promo", "/lk"]) { await go(u); assert.doesNotMatch(await p.locator("body").innerText(), /amazon|solimo|denali|\bumi\b|eono/i, "настоящая марка на " + u); }
+await p.goto(U + "/sources"); assert.match(await p.locator("main").innerText(), /Amazon Berkeley Objects[^]*Creative Commons/); ok("марки вымышленные, источник фото назван");
+if (U.includes("localhost")) { // на боевом адресе форма отправляет настоящую заявку
+await go("/show"); await p.locator(".sh-f .btn").click(); assert.equal(await p.locator(".sh-f em").count(), 3);
+await p.fill(".sh-f [name=name]", "Павел"); await p.locator(".sh-f [name=phone]").pressSequentially("89131234567"); await p.fill(".sh-f [name=goods]", "крепёж"); await p.locator(".sh-f .btn").click();
+assert.match(await txt(".thanks"), /никуда не ушли/); ok("заявка проверяет поля и без адреса приёма ничего не отправляет");
+}
+await go("/?cat=1");
+const ck = p.locator(".rows .ck input");
+await ck.nth(0).check(); await ck.nth(3).click({ modifiers: ["Shift"] });
+assert.match(await txt(".bulk p"), /Выбрано 4/); ok("галочки и промежуток с Shift");
+await p.locator(".rows .row").nth(0).getByLabel("Больше").click();
+await shot("select");
+await p.locator(".bulk .add").click(); await p.waitForTimeout(200);
+assert.equal(await p.locator(".bulk").count(), 0);
+await p.locator(".pick-all input").check(); assert.match(await txt(".bulk p"), /Выбрано 50/);
+await p.getByText("Снять выбор").click();
+await ck.nth(0).check(); await ck.nth(1).check(); await p.locator(".bulk").getByText("В избранное").click();
+await go("/cart"); assert.equal(await cartN(), 4); ok("четыре отмеченных товара в корзине");
+assert.equal(n(await p.locator(".clist .qty input").first().inputValue()) > 1, true, "количество из строки");
+
+// 2. список и акции
+await p.locator("#list summary").click(); await p.getByText("Показать на примере").click(); await p.waitForSelector(".up tbody tr");
+assert.match(await txt(".sumline"), /Нашли 6 из 7/); await shot("list");
+await p.locator(".up .add").click(); await p.waitForTimeout(300);
+assert.ok(await p.getByText("От 20 шт. −7%").count(), "цена от объёма"); ok("заявка списком: 6 из 7, скидка за объём");
+await go("/promo"); for (let i = 0; i < 4; i++) await p.locator(".promos .add").nth(i).click(); await shot("promo", true);
+await go("/cart"); assert.ok(await p.getByText("Подарок за 1 ₽").count()); assert.ok(await p.getByText("Набор −10%").count()); ok("подарок и набор посчитаны");
+const parts = (await p.locator(".clist .cs b").allInnerTexts()).map(n).reduce((a, b) => a + b, 0), sum = n(await txt(".sum .big dd"));
+assert.equal(parts, sum); await shot("checkout", true); ok("сумма строк равна итогу");
+
+// 3. заказ → согласование → счёт → отгрузка → долг
+await p.getByPlaceholder("необязательно, попадёт в документы").fill("Т-77"); await p.locator(".sum .add").click(); await p.waitForTimeout(300);
+const no = (await txt("h1")).match(/№ (\d+)/)[1]; await shot("placed");
+await go(`/lk/doc/schet/${no}`); assert.match(await txt("main"), /ещё не готов/); ok("до согласования счёта нет");
+await go("/lk/money"); const debt0 = await tot("Долг"), rows = (await p.locator(".lkb table").first().locator("tbody td:last-child b").allInnerTexts()).map(n).reduce((a, b) => a + b, 0);
+assert.equal(debt0, rows); assert.ok(debt0 > 0 && debt0 < await tot("Лимит")); await shot("money", true); ok("долг равен неоплаченным УПД");
+await go("/lk"); await shot("lk", true);
+await role("Менеджер"); await shot("manager", true); await go(`/lk/orders/${no}`);
+await p.getByText("Согласовать и открыть счёт").click(); await p.getByText("Отгрузить", { exact: true }).click(); await p.waitForTimeout(200); await shot("manager-order", true);
+await go("/lk/ships"); await p.getByLabel(`Накладная для заказа ${no}`).fill("12345"); await p.locator(`form:has([aria-label="Накладная для заказа ${no}"]) button`).click(); await shot("ships");
+await role("Дилер"); await go(`/lk/orders/${no}`); assert.match(await txt(".lkb"), /12345/); await shot("order", true);
+await go(`/lk/doc/schet/${no}`); assert.equal(n((await txt(".doc p.n b"))), sum); await shot("invoice", true);
+await go("/lk/money"); assert.equal(await tot("Долг"), debt0 + sum); ok("после отгрузки долг вырос ровно на заказ");
+await go(`/lk/doc/akt/365`); assert.equal(n((await p.locator(".doc tr:last-child td.n b").innerText())), debt0 + sum); ok("акт сверки сходится с долгом");
+
+// 4. прайс: скачали, заполнили на двух листах, загрузили обратно
+await go("/lk/price"); const [dl] = await Promise.all([p.waitForEvent("download"), p.locator(".price-box .add").click()]);
+await dl.saveAs("data/price-test.xlsx");
+const { unzipSync, zipSync, strFromU8, strToU8 } = await import("fflate"), z = unzipSync(new Uint8Array(fs.readFileSync("data/price-test.xlsx")));
+const want = [];
+for (const s of ["xl/worksheets/sheet4.xml", "xl/worksheets/sheet6.xml"]) { let k = 0; z[s] = strToU8(strFromU8(z[s]).replace(/<row r="(\d+)">((?:(?!<\/row>).)*?TK-(\d{6})(?:(?!<\/row>).)*?)<c r="H\1" s="5"\/>/g, (m, r, a, sku) => (k++ < 2 ? (want.push("TK-" + sku), `<row r="${r}">${a}<c r="H${r}" s="5"><v>10</v></c>`) : m))); }
+assert.equal(want.length, 4); fs.writeFileSync("data/price-filled.xlsx", zipSync(z));
+await go("/cart#list"); await p.locator("#list input[type=file]").setInputFiles("data/price-filled.xlsx"); await p.waitForSelector(".up tbody tr");
+const got = await p.locator(".up tbody tr td:nth-child(2)").allInnerTexts(); assert.equal(got.length, 4); for (const w of want) assert.ok(got.some((g) => g.includes(w)), w); ok("прайс скачан, заполнен на двух листах и прочитан");
+
+// 5. прочие разделы
+await go("/lk/bought"); assert.ok(await p.locator(".due li").count() > 0); await shot("bought", true);
+await go("/lk/fav"); await p.getByText("Сравнить").last().click(); await p.waitForTimeout(700); assert.ok(await p.locator(".cmp tbody tr").count() > 3); await shot("compare", true);
+await go("/lk/company"); await p.getByLabel("Новый адрес").fill("г. Красноярск, ул. Новая, 5"); await p.locator("form.inl button").first().click(); await shot("company", true);
+await go("/lk/orders"); const [x] = await Promise.all([p.waitForEvent("download"), p.getByText("Выгрузить в Excel").click()]); await x.saveAs("data/orders-test.xlsx"); await shot("orders", true);
+await go("/lk/help"); await shot("help"); ok("разделы кабинета открываются");
+
+// 6. менеджер: дилеры, просмотр без заказа, заказ за дилера; гость
+await role("Менеджер"); await go("/lk/dealers"); await shot("dealers");
+await p.getByText("Войти как дилер").nth(2).click(); await p.waitForTimeout(700); assert.ok(await p.locator(".spy").count());
+await go("/?cat=2"); assert.ok(await p.locator(".rows .add").first().isDisabled()); ok("в режиме просмотра заказать нельзя");
+await p.getByText("Вернуться к себе").click(); await p.waitForTimeout(600);
+await p.getByText("Заказ за дилера").nth(1).click(); await p.waitForTimeout(900);
+const pb = n(await txt(".rows .pr b")); await p.locator(".rows .add").first().click(); await go("/cart"); assert.equal(await cartN(), 1); await p.locator(".sum .add").click(); await p.waitForTimeout(300);
+assert.match(await txt(".thanks"), /Счёт выставлен/); ok(`заказ за дилера по его цене ${pb} ₽, счёт сразу`);
+await role("Гость"); await go("/"); await p.waitForTimeout(500); assert.equal(await p.locator(".rows .add").count(), 0); assert.equal(await p.locator(".gain").count(), 0); await shot("guest");
+await go("/lk"); await p.locator(".sum .add").click(); await p.waitForTimeout(200); await role("Менеджер"); await go("/lk/requests"); await p.getByText("Открыть опт").first().click(); await go("/lk/dealers"); assert.ok(await p.getByText("Инструмент у дома").count()); ok("гость подал заявку, менеджер открыл опт");
+await p.getByText("Начать заново").click(); await p.waitForTimeout(600); await go("/cart"); assert.equal(await cartN(), 0); ok("сброс");
+
+// 7. телефон: лишней ширины нет
+const m = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), q = await m.newPage();
+q.on("pageerror", (e) => bad.push(String(e)));
+for (const u of ["/", "/?cat=1", "/promo", "/lk", "/lk/orders", "/lk/money", "/lk/bought", "/lk/company", "/lk/orders/3256", "/lk/fav", "/cart"]) {
+  await q.goto(U + u); await q.waitForTimeout(700);
+  if (u === "/?cat=1") { await q.locator(".rows .ck input").nth(0).check(); await q.locator(".rows .ck input").nth(1).check(); await q.waitForTimeout(150); await q.screenshot({ path: "shots/m-select.png" }); await q.locator(".bulk .add").click(); await q.waitForTimeout(200); }
+  const w = await q.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(w[0] <= 390, `${u}: ширина ${w}`);
+  if (["/lk", "/cart"].includes(u)) await q.screenshot({ path: `shots/m${u.replaceAll("/", "-")}.png`, fullPage: true });
+}
+ok("телефон: ширина в порядке");
+assert.equal(await q.locator(".clist li").count(), 2);
+await q.locator(".gobar a").click(); await q.waitForTimeout(300); await q.locator(".sum .add").click(); await q.waitForTimeout(300); assert.match(await q.locator("h1").innerText(), /оформлен/);
+await q.locator(".dock a", { hasText: "Заказы" }).click(); await q.waitForSelector(".orders tbody tr"); await q.locator(".dock a", { hasText: "Каталог" }).click(); await q.waitForSelector(".cats-s"); await q.locator(".cats-s li button").nth(5).click(); await q.waitForTimeout(500); assert.match(await q.locator("h1").innerText(), /Лампы/);
+await q.locator(".vw").click(); assert.equal(await q.locator(".rows.m-list").count(), 1); await q.locator(".dock a", { hasText: "Главная" }).click(); await q.waitForTimeout(500); await q.waitForSelector(".banners");
+await q.locator(".again-s button").first().click(); await q.waitForTimeout(200); assert.equal(await q.locator(".dock i").innerText(), "1"); ok("телефон: заказ, нижнее меню, разделы, дозаказ с главной");
+for (const f of ["price-test", "price-filled", "orders-test"]) if (!process.env.KEEP) fs.rmSync(`data/${f}.xlsx`, { force: true });
+assert.deepEqual(bad, []); ok("ошибок в браузере нет");
+await br.close();
