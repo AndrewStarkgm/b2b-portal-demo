@@ -2,7 +2,7 @@
 // Персональный менеджер и чат с ним. Переписка живёт в браузере посетителя; за менеджера отвечает заготовка по данным заказа или сам посетитель.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { chatOf, dealerOf, debtOf, lateOf, MANAGER, ME, num, ordersOf, read, rub, sent, STATUS, unread, update, word, write, type DB, type Msg } from "@/lib/demo";
+import { chatOf, dealerOf, debtOf, lateOf, MANAGER, ME, num, ordersOf, read, rub, sent, stName, unread, update, word, write, type DB, type Msg } from "@/lib/demo";
 
 const TOPICS = ["Когда отгрузка?", "Подберите замену", "Нужна скидка", "Нужны документы", "Перезвоните мне"];
 const QUICK = ["Проверю и отвечу в течение часа.", "Отгрузим завтра, накладную пришлю сюда.", "Соберите корзину и нажмите «Запросить свою цену», отвечу сразу."];
@@ -26,7 +26,7 @@ export function Chat({ d, order }: { d: DB; order: string }) {
 export function Chats({ d, id }: { d: DB; id: string }) {
   const x = d.dealers.find((y) => y.id === id), list = d.dealers.filter((y) => chatOf(d, y.id).length).sort((a, b) => chatOf(d, b.id).at(-1)!.at - chatOf(d, a.id).at(-1)!.at);
   if (x) { const late = lateOf(d, x.id), last = ordersOf(d, x.id)[0]; return <><p className="way"><Link href="/lk/chat">Сообщения</Link></p><h1>{x.name}</h1>
-    <div className="chatgrid"><Talk d={d} id={x.id} /><div className="box mgr"><h2>{x.contact}</h2><p className="mute">{x.city}, ИНН {x.inn}</p><dl className="kv"><div><dt>Долг</dt><dd>{rub(debtOf(d, x.id))}</dd></div>{late > 0 && <div><dt>Просрочено</dt><dd className="warn">{rub(late)}</dd></div>}<div><dt>Лимит</dt><dd>{rub(x.limit)}</dd></div></dl>{last && <p><Link href={`/lk/orders/${last.no}`}>Заказ № {last.no}</Link><br /><span className="mute">{STATUS[last.status]}, {rub(last.sum)}</span></p>}</div></div></>; }
+    <div className="chatgrid"><Talk d={d} id={x.id} /><div className="box mgr"><h2>{x.contact}</h2><p className="mute">{x.city}, ИНН {x.inn}</p><dl className="kv"><div><dt>Долг</dt><dd>{rub(debtOf(d, x.id))}</dd></div>{late > 0 && <div><dt>Просрочено</dt><dd className="warn">{rub(late)}</dd></div>}<div><dt>Лимит</dt><dd>{rub(x.limit)}</dd></div></dl>{last && <p><Link href={`/lk/orders/${last.no}`}>Заказ № {last.no}</Link><br /><span className="mute">{stName(last)}, {rub(last.sum)}</span></p>}</div></div></>; }
   return <><h1>Сообщения</h1><p className="lead">Переписка с дилерами хранится в портале, а не в личном телефоне менеджера. Видно, о каком заказе речь.</p>
     <ul className="talks">{list.map((y) => { const m = chatOf(d, y.id).at(-1)!, n = unread(d, y.id); return <li key={y.id}><Link href={`/lk/chat/${y.id}`}><b>{y.name}</b><small>{when(m.at)}</small><span>{m.from === "manager" ? "Вы: " : ""}{m.text}</span>{n > 0 && <i aria-label={`Новых: ${n}`}>{n}</i>}</Link></li>; })}</ul></>;
 }
@@ -47,7 +47,7 @@ function Talk({ d, id, order }: { d: DB; id: string; order?: string }) {
     {d.view ? <p className="mute">В режиме просмотра писать нельзя.</p> : <form onSubmit={(e) => { e.preventDefault(); go(t); }}>
       <div className="tabs flat">{(staff ? QUICK : TOPICS).map((x) => <button type="button" key={x} onClick={() => go(x)}>{x}</button>)}</div>
       <textarea rows={2} maxLength={500} aria-label="Сообщение" placeholder={staff ? "Ответ дилеру" : "Ваш вопрос"} value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && innerWidth > 820) { e.preventDefault(); go(t); } }} />
-      <div className="line">{orders.length > 0 && <select aria-label="О каком заказе" value={no} onChange={(e) => setNo(e.target.value)}><option value="">Без заказа</option>{orders.map((o) => <option key={o.no} value={o.no}>Заказ № {o.no}, {STATUS[o.status].toLowerCase()}</option>)}</select>}<button className="btn" disabled={!t.trim()}>Отправить</button></div>
+      <div className="line">{orders.length > 0 && <select aria-label="О каком заказе" value={no} onChange={(e) => setNo(e.target.value)}><option value="">Без заказа</option>{orders.map((o) => <option key={o.no} value={o.no}>Заказ № {o.no}, {stName(o).toLowerCase()}</option>)}</select>}<button className="btn" disabled={!t.trim()}>Отправить</button></div>
       <p className="mute">{staff ? (ME.includes(id) && <button type="button" className="link" onClick={() => update(() => ({ role: "dealer", dealer: id, view: false, chief: false }))}>Посмотреть глазами дилера</button>) : <>В демо отвечает заготовка, сообщения никуда не уходят. Можно <button type="button" className="link" onClick={() => update(() => ({ role: "manager", dealer: id, view: false, chief: false }))}>ответить самому за менеджера</button>.</>}</p>
     </form>}
   </section>;

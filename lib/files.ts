@@ -1,6 +1,6 @@
 "use client";
 import { BRANDS, CATS, SUBS } from "./dict.mjs";
-import { day, dealerOf, pay, purchases, STATUS, type DB, type Order } from "./demo";
+import { day, dealerOf, pay, purchases, stName, type DB, type Order } from "./demo";
 import type { Item } from "./state";
 import type { Cell, Sheet } from "./xlsx";
 function save(b: Uint8Array, name: string) {
@@ -11,7 +11,7 @@ const h = (a: string[]): Cell[] => a.map((v) => ({ v, s: 2 }));
 export async function saveOrders(list: Order[], d: DB) {
   const { writeXlsx } = await import("./xlsx");
   save(writeXlsx([
-    { name: "Заказы", cols: [10, 12, 34, 18, 26, 14, 12], freeze: 1, rows: [h(["Заказ", "Дата", "Покупатель", "Статус", "Оплата", "Сумма, ₽", "УПД"]), ...list.map((o): Cell[] => [o.no, day(o.at), dealerOf(d, o.dealer).name, STATUS[o.status], pay(o)[0], { v: o.sum, s: 3 }, o.upd ?? ""])] },
+    { name: "Заказы", cols: [10, 12, 34, 18, 26, 14, 12, 16], freeze: 1, rows: [h(["Заказ", "Дата", "Покупатель", "Статус", "Оплата", "Сумма, ₽", "УПД", "Трек-номер"]), ...list.map((o): Cell[] => [o.no, day(o.at), dealerOf(d, o.dealer).name, stName(o), pay(o)[0], { v: o.sum, s: 3 }, o.upd ?? "", o.track ?? ""])] },
     { name: "Состав", cols: [10, 14, 70, 12, 12, 14], freeze: 1, rows: [h(["Заказ", "Артикул", "Наименование", "Кол-во", "Цена, ₽", "Сумма, ₽"]), ...list.flatMap((o) => o.lines.map((l): Cell[] => [o.no, l.sku, l.name, l.q, { v: l.price, s: 3 }, { v: l.q * l.price, s: 3 }]))] },
   ]), "zakazy.xlsx");
 }

@@ -2,16 +2,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { approve, day, DAY, dealerOf, debtOf, lateOf, num, patch, rub, say, sent, ship, update, type DB, type Dealer, type Order, type Request } from "@/lib/demo";
+import { approve, claimOk, day, DAY, dealerOf, debtOf, lateOf, num, patch, rub, say, sent, ship, update, type DB, type Dealer, type Order, type Request } from "@/lib/demo";
 import { BidRows } from "./Bids";
 import { OrderRows, Tot } from "./Lk";
 
 export function StaffBar({ o, d }: { o: Order; d: DB }) {
   const me = dealerOf(d, o.dealer), free = me.limit - debtOf(d, me.id), pays = o.upd && !o.paidAt;
   return <div className="box staff"><p><b>{me.name}</b>, {me.city}. Свободный лимит {rub(Math.max(0, free))}{o.status === "check" && o.sum > free && <span className="warn">, заказ больше на {rub(o.sum - Math.max(0, free))}</span>}</p>
-    {(o.status === "check" || o.status === "ok" || pays) && <><div className="line">
+    {(o.status === "check" || o.status === "ok" || o.status === "pack" || pays || (o.claim && !o.claim.ok)) && <><div className="line">
       {o.status === "check" && <><button type="button" className="add" onClick={() => { approve(o.no); say("Согласовано, дилеру открыт счёт"); }}>Согласовать и открыть счёт</button><button type="button" className="btn ghost" onClick={() => { patch(o.no, () => ({ status: "no" })); say("Заказ отменён"); }}>Отменить заказ</button></>}
-      {o.status === "ok" && <button type="button" className="add" onClick={() => { ship(o.no); say("Отгружено, дилеру открыт УПД"); }}>Отгрузить</button>}
+      {o.status === "ok" && <button type="button" className="btn ghost" onClick={() => { patch(o.no, () => ({ status: "pack" })); say("Заказ в сборке, дилер это видит"); }}>Начать сборку</button>}
+      {(o.status === "ok" || o.status === "pack") && <button type="button" className="add" onClick={() => { ship(o.no); say("Отгружено, дилеру открыт УПД"); }}>Отгрузить</button>}
+      {o.status === "ship" && o.carrier && !o.track && <Link className="btn ghost" href="/lk/ships">Прикрепить накладную</Link>}
+      {o.claim && !o.claim.ok && <button type="button" className="add" onClick={() => { claimOk(o.no); say("Акт принят, долг дилера уменьшился"); }}>Принять акт: {o.claim.kind.toLowerCase()}, {o.claim.q} шт.</button>}
       {pays && <button type="button" className="btn" onClick={() => { patch(o.no, () => ({ paidAt: Date.now() })); say("Оплата учтена, долг уменьшился"); }}>Поступила оплата</button>}
     </div><p className="mute">На рабочем портале отгрузка и оплата приходят из 1С сами. Здесь это имитация.</p></>}</div>;
 }
@@ -46,7 +49,7 @@ export function Dealers({ d }: { d: DB }) {
 }
 export function Ships({ d }: { d: DB }) {
   const all = d.orders.filter((o) => o.shipAt && o.shipAt > Date.now() - 60 * DAY), wait = all.filter((o) => o.carrier && !o.track), sent = all.filter((o) => o.track || !o.carrier);
-  const form = (o: Order) => <form className="inl" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("t")).trim(); if (!v) return; patch(o.no, () => ({ track: v })); say("Номер виден дилеру в заказе"); }}><input name="t" maxLength={20} aria-label={`Накладная для заказа ${o.no}`} placeholder="Номер накладной" /><button className="btn">Прикрепить</button></form>;
+  const form = (o: Order) => <form className="inl" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("t")).trim(); if (!v) return; patch(o.no, () => ({ track: v, status: "road" })); say("Груз в пути, дилер видит трек-номер"); }}><input name="t" maxLength={20} aria-label={`Накладная для заказа ${o.no}`} placeholder="Номер накладной" /><button className="btn">Прикрепить</button></form>;
   const table = (l: Order[]) => <div className="scroll"><table className="tb cards"><thead><tr><th>Отгрузка</th><th>Дилер</th><th>Перевозчик</th><th>Накладная</th></tr></thead><tbody>{l.map((o) => <tr key={o.no}><td><Link href={`/lk/orders/${o.no}`}>№ {o.no}</Link><small>{o.upd}, {day(o.shipAt!)}</small></td><td>{dealerOf(d, o.dealer).name}<small>{o.address}</small></td><td>{o.carrier ?? "Самовывоз"}</td><td>{o.track ?? (o.carrier ? form(o) : "—")}</td></tr>)}</tbody></table></div>;
   return <><h1>Отправки</h1><p className="lead">Отгрузки за 60 дней: {num(all.length)}. Видно, что ушло, а что ещё без накладной.</p><h2>Ждут накладную: {wait.length}</h2>{wait.length ? table(wait) : <p className="box">Все накладные на месте.</p>}<h2>Отправлены: {sent.length}</h2>{table(sent)}</>;
 }

@@ -20,6 +20,8 @@
 | Запрос своей цены: дилер просит скидку, менеджер отвечает ценой, из ответа сразу получается заказ | корзина от 30 000 ₽, раздел «Запросы цены» |
 | Персональный менеджер и чат с ним: вопрос по конкретному заказу, ответ можно написать и за менеджера | кабинет, «Мой менеджер» |
 | Согласование внутри компании дилера: заказ выше лимита закупщика сначала подтверждает руководитель | заказ от 200 000 ₽, «Компания и доступы» |
+| Этапы заказа: сборка, отправлен, в пути, получен; трек-номер и путь груза | кабинет, «Обзор» и карточка заказа |
+| Документы одним списком: счета, УПД, транспортные накладные, акты сверки и акты о расхождениях | кабинет, «Документы» |
 | Скидка от объёма, подарок, наборы | [акции](https://goodmg.ru/demo/b2b/promo) |
 | Кредитный лимит, отсрочка, взаиморасчёты, акт сверки, счёт, УПД | [кабинет](https://goodmg.ru/demo/b2b/lk) |
 | История заказов, повтор заказа, подсказка «Пора дозаказать» | кабинет |
@@ -32,6 +34,7 @@
 
 - Компании, цены, остатки, артикулы, марки и история заказов вымышлены.
 - Обмен с 1С, оплата и отгрузка показаны имитацией. В рабочем портале данные приходят из 1С.
+- Перевозчики, трек-номера и путь груза вымышлены, дата доставки считается по городу дилера.
 - В чате за менеджера отвечает заготовка, сообщения никуда не уходят.
 - Заказы и корзина хранятся в браузере посетителя. Кнопка «Начать заново» всё сбрасывает.
 - Это демонстрация, а не готовый продукт: авторизации, базы заказов и прав на сервере в ней нет.
@@ -83,4 +86,4 @@ docker compose up --build
 
 ## In English
 
-Live demo of a B2B wholesale portal (dealer portal) built with Next.js 16, React 19 and Manticore Search: contract prices, stock by warehouse, bulk ordering from Excel, quote requests, internal order approval, chat with an account manager, credit limit, invoices, reconciliation statements, and dealer, manager and guest roles. Companies, prices, stock and brands are fictional; the 1C ERP exchange is simulated. The interface is in Russian. Made by [Morning (goodmg.ru)](https://goodmg.ru), an e-commerce agency in Russia. Try it at https://goodmg.ru/demo/b2b.
+Live demo of a B2B wholesale portal (dealer portal) built with Next.js 16, React 19 and Manticore Search: contract prices, stock by warehouse, bulk ordering from Excel, quote requests, internal order approval, shipment tracking, shipping documents, chat with an account manager, credit limit, invoices, reconciliation statements, and dealer, manager and guest roles. Companies, prices, stock and brands are fictional; the 1C ERP exchange is simulated. The interface is in Russian. Made by [Morning (goodmg.ru)](https://goodmg.ru), an e-commerce agency in Russia. Try it at https://goodmg.ru/demo/b2b.

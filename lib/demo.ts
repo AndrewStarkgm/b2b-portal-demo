@@ -9,15 +9,20 @@ export const DAY = 864e5;
 export type P = (typeof POOL)[number];
 export const pool = POOL as P[];
 export type Role = "dealer" | "manager" | "guest";
-export type Status = "boss" | "check" | "ok" | "ship" | "done" | "no";
-export const STATUS: Record<Status, string> = { boss: "Ждёт руководителя", check: "На согласовании", ok: "Счёт выставлен", ship: "Отправлен", done: "Получен", no: "Отменён" };
-export const STEPS: Status[] = ["check", "ok", "ship", "done"];
+export type Status = "boss" | "check" | "ok" | "pack" | "ship" | "road" | "done" | "no";
+export const STATUS: Record<Status, string> = { boss: "Ждёт руководителя", check: "На согласовании", ok: "Счёт выставлен", pack: "Сборка", ship: "Отправлен", road: "В пути", done: "Получен", no: "Отменён" };
+export const STEPS: Status[] = ["check", "ok", "pack", "ship", "road", "done"];
+/** при самовывозе груз никуда не едет: он собран и ждёт на складе */
+export const stName = (o: { status: Status; way: string }, s: Status = o.status) => (s === "ship" && o.way === "Самовывоз" ? "Можно забирать" : STATUS[s]);
+export const flowOf = (o: Order): Status[] => [...(o.boss ? ["boss" as const] : []), ...STEPS.filter((s) => s !== "road" || o.way !== "Самовывоз")];
 export type OLine = Line & { price: number; note: string };
 export type Order = {
   no: string; dealer: string; at: number; src: "сайт" | "1С" | "менеджер"; status: Status; lines: OLine[]; sum: number;
   way: string; address: string; comment: string; own: string; over?: boolean;
   by?: string; agreed?: boolean; boss?: { limit: number; ok?: string; no?: string }; // кто заказал; цена уже согласована; нужен ли был руководитель и что он решил
   shipAt?: number; carrier?: string; track?: string; upd?: string; due?: number; paidAt?: number;
+  log?: Partial<Record<Status, number>>; // когда наступил каждый этап
+  claim?: { at: number; i: number; q: number; kind: string; ok?: boolean }; // расхождение при приёмке
 };
 export type Dealer = { id: string; name: string; inn: string; kpp: string; city: string; type: Price; limit: number; days: number; mail: string; access: "активен" | "не входил" | "нет доступа"; addr: string[]; contact: string };
 export type Request = { id: string; name: string; inn: string; contact: string; phone: string; at: number; state: "new" | "ok" | "no" };
@@ -35,7 +40,7 @@ export const ME = ["zav", "snab"]; // обе организации одного
 export const SELLER = { name: "ООО «ИнструментОпт»", inn: "0000000017", kpp: "000001001", addr: "660000, г. Красноярск, ул. Примерная, 1" };
 export const MANAGER = { name: "Ирина Соколова", post: "Ваш менеджер", phone: "+7 000 000-00-17", mail: "sokolova@example.ru", hours: "Пн–пт, 9:00–18:00 по Красноярску", deputy: "Если не отвечает: Олег Климов, +7 000 000-00-18" };
 
-const V = 5, KEY = "b2b-demo-v5";
+const V = 6, KEY = "b2b-demo-v5";
 const D = (id: string, name: string, n: number, city: string, type: Price, limit: number, days: number, access: Dealer["access"], contact: string): Dealer =>
   ({ id, name, inn: "00000001" + n, kpp: "000001001", city, type, limit, days, mail: `${id}@example.ru`, access, contact, addr: [`г. ${city}, ул. Складская, ${n - 10}`, `г. ${city}, пр. Примерный, ${n}, магазин`] });
 const DEALERS: Dealer[] = [
@@ -49,6 +54,8 @@ const DEALERS: Dealer[] = [
   D("vostok", "ООО «Восток-Инструмент»", 28, "Чита", "a", 350000, 30, "не входил", "Денис Юн"),
 ];
 const BUYER_MAX = 200000; // сколько закупщик заказывает без руководителя
+/** дней в пути до города дилера */
+const ETA: Record<string, number> = { "Красноярск": 3, "Ачинск": 2, "Новосибирск": 3, "Норильск": 9, "Абакан": 3, "Иркутск": 4, "Канск": 2, "Чита": 6 };
 const CARRIERS = ["ТК «Вектор»", "ТК «Сибирь-Экспресс»"];
 
 function build(): DB {
@@ -59,21 +66,28 @@ function build(): DB {
   DEALERS.forEach((d, di) => {
     // постоянный набор дилера: берёт его примерно раз в месяц, поэтому «Пора дозаказать» считается, а не придумано
     const own = pool.filter((_, i) => i % DEALERS.length === di || (i * 7) % DEALERS.length === di), reg = own.slice(2, 8);
-    const ages = di < 2 ? [0, 2, 5, 12, 19, 45, 61, 83, 108, 139, 166, 201, 240, 287, 330] : [di === 2 || di === 5 ? 0 : 3, 8, 16, 47, 78, 120, 170];
+    const ages = di < 2 ? [0, 1, 2, 4, 7, 45, 61, 83, 108, 139, 166, 201, 240, 287, 330] : [di === 2 || di === 5 ? 0 : 1, 2, 5, 47, 78, 120, 170];
     ages.forEach((age, k) => {
       const at = now - age * DAY - Math.floor(rnd() * 7) * 36e5 * (age ? 1 : 0.2);
       const old = k >= 5, set = new Map<number, P>();
       if ([5, 6, 7, 9].includes(k)) reg.forEach((p) => set.set(p.id, p));
       for (let n = 4 + Math.floor(rnd() * 5); n > 0; n--) { const p = pick(old ? own : own.slice(8)); set.set(p.id, p); }
       const lines: OLine[] = [...set.values()].map((p) => ({ ...poolLine(p.id, p.pack * (1 + Math.floor(rnd() * (p.r > 2500 ? 3 : 8)))), price: p[d.type], note: "" }));
-      const status: Status = k === 0 ? "check" : k === 1 ? "ok" : k <= 3 && age < 20 ? "ship" : k === 8 ? "no" : "done";
+      const status: Status = k === 0 ? "check" : k === 1 ? "ok" : age < 20 ? (k === 2 ? (di % 2 ? "road" : "pack") : k === 3 ? "road" : "ship") : k === 8 ? "no" : "done";
       const o: Order = {
         no: "", dealer: d.id, at, src: k % 3 === 1 ? "1С" : "сайт", status, lines, sum: lines.reduce((a, l) => a + l.q * l.price, 0),
-        way: k % 4 === 2 ? "Самовывоз" : "Транспортная компания", address: d.addr[k % 2], comment: "", own: k % 3 ? "" : `З-${140 - k}`,
+        way: k > 4 && k % 4 === 2 ? "Самовывоз" : "Транспортная компания", address: d.addr[k % 2], comment: "", own: k % 3 ? "" : `З-${140 - k}`,
       };
-      if (status === "ship" || status === "done") {
-        o.shipAt = Math.min(at + 2 * DAY, now - 36e5); o.due = o.shipAt + d.days * DAY;
-        if (o.way !== "Самовывоз") { o.carrier = pick(CARRIERS); if (k !== 2 || di % 2) o.track = String(40000000 + Math.floor(rnd() * 9e6)); }
+      o.log = status === "check" || status === "no" ? {} : { ok: Math.min(at + 2 * 36e5, now - 6e5) };
+      if (status === "pack") o.log.pack = now - 2 * 36e5;
+      if (status === "ship" || status === "road" || status === "done") {
+        const eta = ETA[d.city] * DAY;
+        o.shipAt = status === "ship" ? now - 3 * 36e5 : status === "road" ? now - eta * 0.6 : at + 2 * DAY;
+        o.log.ok = Math.min(o.log.ok!, o.shipAt - 36e5); o.log.pack = o.shipAt - 5e6; o.log.ship = o.shipAt;
+        if (o.way !== "Самовывоз" && status !== "ship") o.log.road = o.shipAt + 5 * 36e5;
+        if (status === "done") o.log.done = o.shipAt + eta;
+        o.due = o.shipAt + d.days * DAY;
+        if (o.way !== "Самовывоз") { o.carrier = pick(CARRIERS); if (status !== "ship") o.track = String(40000000 + Math.floor(rnd() * 9e6)); }
         if (age > 40 && !(k === 5 && di % 3 === 0)) o.paidAt = Math.min(o.due - DAY * 2, now - DAY);
       }
       orders.push(o);
@@ -143,8 +157,8 @@ export const typeOf = (d: DB | null): "a" | "b" | "r" => (!d ? "a" : d.role === 
 /** сотрудник, который смотрит кабинет дилера, заказать не может */
 export const canBuy = (d: DB | null) => !!d && d.role !== "guest" && !d.view;
 export const owes = (o: Order) => !!o.upd && !o.paidAt;
-export const debtOf = (d: DB, id = d.dealer) => d.orders.reduce((s, o) => s + (o.dealer === id && owes(o) ? o.sum : 0), 0);
-export const lateOf = (d: DB, id = d.dealer) => d.orders.reduce((s, o) => s + (o.dealer === id && owes(o) && o.due! < Date.now() ? o.sum : 0), 0);
+export const debtOf = (d: DB, id = d.dealer) => d.orders.reduce((s, o) => s + (o.dealer !== id ? 0 : owes(o) ? dueSum(o) : o.paidAt && o.claim?.ok && o.paidAt <= o.claim.at ? dueSum(o) - o.sum : 0), 0); // акт принят после оплаты — переплата уменьшает общий долг
+export const lateOf = (d: DB, id = d.dealer) => d.orders.reduce((s, o) => s + (o.dealer === id && owes(o) && o.due! < Date.now() ? dueSum(o) : 0), 0);
 /** поставщик не видит заказ, пока его не подтвердил руководитель дилера */
 export const sent = (o: Order) => !o.boss || !!o.boss.ok;
 export const ordersOf = (d: DB, id = d.dealer) => d.orders.filter((o) => o.dealer === id && (d.role === "dealer" && !d.view || sent(o)));
@@ -182,7 +196,7 @@ const nextNo = (d: DB) => String(Math.max(...d.orders.map((x) => Number(x.no))) 
 export function place(o: Pick<Order, "way" | "address" | "comment" | "own">): string {
   const d = get(), me = dealerOf(d), { rows, sum } = calc(cartOf(d), me.type), no = nextNo(d), mgr = d.role === "manager", max = buyerMax(d), boss = max !== null && sum > max ? { limit: max } : undefined;
   const order: Order = {
-    ...o, no, dealer: me.id, at: Date.now(), src: mgr ? "менеджер" : "сайт", status: mgr ? "ok" : boss ? "boss" : "check", by: who(d), boss, sum, over: debtOf(d) + sum > me.limit,
+    ...o, no, dealer: me.id, at: Date.now(), src: mgr ? "менеджер" : "сайт", status: mgr ? "ok" : boss ? "boss" : "check", log: mgr ? { ok: Date.now() } : {}, by: who(d), boss, sum, over: debtOf(d) + sum > me.limit,
     lines: rows.map(({ l, q, price, note }) => ({ ...l, q, price, note })),
   };
   update((x) => ({ orders: [order, ...x.orders], carts: { ...x.carts, [cartKey(x)]: [] } }));
@@ -199,12 +213,14 @@ function autoReply(d: DB, text: string, no?: string): string {
   const t = text.toLowerCase(), o = no ? d.orders.find((x) => x.no === no) : undefined;
   if (/перезвон|позвон/.test(t)) return "Хорошо, перезвоню в рабочее время на номер из вашей карточки.";
   if (/скидк|дешевле|цен[аыу]/.test(t)) return "Соберите корзину от 30 000 ₽ и нажмите «Запросить свою цену». Увижу все позиции и отвечу ценой по каждой.";
+  if (/расхожден|недостач|брак|пересорт/.test(t)) return "Акт получила. Проверю со складом и отвечу здесь.";
   if (/замен|аналог|подбер|не наш[её]л/.test(t)) return "Посмотрю, что есть у нас и у поставщиков, и пришлю варианты сюда.";
   if (/документ|сч[её]т|акт|упд/.test(t)) return "Счёт и УПД лежат в самом заказе, акт сверки в разделе «Взаиморасчёты». Если нужны бумажные оригиналы, напишите адрес.";
   if (o) {
     if (o.status === "check") return `Заказ № ${o.no} у меня, проверяю наличие. Как согласую, в нём откроется счёт.`;
     if (o.status === "ok") return `По заказу № ${o.no} счёт выставлен. Отгрузим завтра, накладную пришлю.`;
-    if (o.status === "ship") return o.track ? `Заказ № ${o.no} отправили ${day(o.shipAt!)}. ${o.carrier}, накладная ${o.track}.` : o.carrier ? `Заказ № ${o.no} отгрузили ${day(o.shipAt!)}, жду накладную от перевозчика.` : `Заказ № ${o.no} собран, можно забирать со склада.`;
+    if (o.status === "pack") return `Заказ № ${o.no} собирают на складе. Как передадим перевозчику, в заказе появится трек-номер.`;
+    if (o.status === "ship" || o.status === "road") return o.track ? `Заказ № ${o.no} отправили ${day(o.shipAt!)}. ${o.carrier}, накладная ${o.track}. Ждите ${day(cargoOf(o, d).eta)}.` : o.carrier ? `Заказ № ${o.no} отгрузили ${day(o.shipAt!)}, жду накладную от перевозчика.` : `Заказ № ${o.no} собран, можно забирать со склада.`;
     if (o.status === "done") return `Заказ № ${o.no} отмечен как полученный. Что-то не так? Напишите, какой товар.`;
     return `Заказ № ${o.no} отменён. Его можно повторить, цены пересчитаются на сегодня.`;
   }
@@ -232,11 +248,34 @@ export function takeBid(id: string): Order | null {
   const d = get(), b = d.bids.find((x) => x.id === id);
   if (!b?.prices || b.state !== "reply" || !canBuy(d)) return null;
   const me = dealerOf(d, b.dealer), sum = bidSum(b.lines, b.prices), over = debtOf(d, me.id) + sum > me.limit, no = nextNo(d), max = buyerMax(d, me.id), boss = max !== null && sum > max ? { limit: max } : undefined;
-  const order: Order = { no, dealer: me.id, at: Date.now(), src: "сайт", status: boss ? "boss" : over ? "check" : "ok", by: who(d, me.id), boss, agreed: true, sum, over, way: b.way, address: b.address, comment: b.comment, own: b.own, lines: b.lines.map((l, i) => ({ ...l, price: b.prices![i], note: l.note || (b.prices![i] < l.price ? `Цена по запросу № ${id}` : "") })) };
+  const order: Order = { no, dealer: me.id, at: Date.now(), src: "сайт", status: boss ? "boss" : over ? "check" : "ok", log: boss || over ? {} : { ok: Date.now() }, by: who(d, me.id), boss, agreed: true, sum, over, way: b.way, address: b.address, comment: b.comment, own: b.own, lines: b.lines.map((l, i) => ({ ...l, price: b.prices![i], note: l.note || (b.prices![i] < l.price ? `Цена по запросу № ${id}` : "") })) };
   update((x) => ({ orders: [order, ...x.orders], bids: x.bids.map((y) => (y.id === id ? { ...y, state: "used" as const, order: no } : y)) }));
   return order;
 }
-export const patch = (no: string, f: (o: Order, d: DB) => Partial<Order>) => update((d) => ({ orders: d.orders.map((o) => (o.no === no ? { ...o, ...f(o, d) } : o)) }));
+export const patch = (no: string, f: (o: Order, d: DB) => Partial<Order>) => update((d) => ({ orders: d.orders.map((o) => { if (o.no !== no) return o; const x = f(o, d); return { ...o, ...x, ...(x.status && x.status !== o.status ? { log: { ...o.log, [x.status]: Date.now() } } : {}) }; }) }));
+/** путь груза по накладной: считается от даты отгрузки и города, перевозчик вымышленный */
+export function cargoOf(o: Order, d: DB) {
+  const to = dealerOf(d, o.dealer).city, from = to === "Красноярск" ? "Новосибирск" : "Красноярск", at = o.shipAt ?? Date.now(), span = (ETA[to] ?? 4) * DAY, eta = at + span;
+  const end = o.status === "done" ? o.log?.done ?? eta : Date.now();
+  const events = [
+    { at, text: `Принят на складе, ${from}` }, { at: at + 5 * 36e5, text: `Выехал из города ${from}` },
+    { at: at + span * 0.5, text: "Прошёл сортировочный центр" }, { at: eta - 6 * 36e5, text: `Прибыл на терминал, ${to}` },
+  ].filter((e, i) => !i || e.at <= end);
+  return { from, to, eta, events: o.status === "done" ? [...events, { at: end, text: "Получен" }] : events };
+}
+export function claim(no: string, i: number, q: number, kind: string) {
+  const o = get().orders.find((x) => x.no === no)!, l = o.lines[i];
+  patch(no, () => ({ claim: { at: Date.now(), i, q, kind } }));
+  write(o.dealer, `${kind} в заказе: ${l.name}, ${q} шт. Составили акт о расхождениях.`, no);
+}
+/** менеджер принял претензию: долг по УПД уменьшается на эту сумму */
+export function claimOk(no: string) {
+  const o = get().orders.find((x) => x.no === no)!, l = o.lines[o.claim!.i];
+  patch(no, () => ({ claim: { ...o.claim!, ok: true } }));
+  write(o.dealer, `Акт приняли: ${l.name}, ${o.claim!.q} шт. Уменьшили ваш долг на ${rub(o.claim!.q * l.price)}.`, no);
+}
+/** сколько платить по УПД с учётом принятого акта о расхождениях */
+export const dueSum = (o: Order) => o.sum - (o.claim?.ok ? o.claim.q * o.lines[o.claim.i].price : 0);
 export const approve = (no: string) => patch(no, (o) => ({ status: "ok", ...(o.boss ? { boss: { ...o.boss, ok: o.boss.ok ?? "Руководитель" } } : {}) }));
 export const bossOk = (no: string) => patch(no, (o, d) => ({ status: o.agreed && !o.over ? "ok" : "check", boss: { ...o.boss!, ok: headOf(d, o.dealer)?.name ?? "Руководитель" } }));
 export const bossNo = (no: string, why: string) => patch(no, (o) => ({ status: "no", boss: { ...o.boss!, no: why } }));

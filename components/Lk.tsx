@@ -1,18 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { addLines, again, canBuy, day, DAY, dealerOf, debtOf, headOf, lateOf, MANAGER, num, ordersOf, owes, patch, pay, purchases, rub, say, sent, STATUS, STEPS, toggleFav, unread, update, useDemo, word, write, type DB, type Order, type Status } from "@/lib/demo";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { addLines, again, canBuy, day, DAY, dealerOf, debtOf, dueSum, flowOf, headOf, lateOf, MANAGER, num, ordersOf, owes, patch, pay, purchases, rub, say, sent, stName, toggleFav, unread, update, useDemo, word, write, type DB, type Order, type Status } from "@/lib/demo";
 import { saveOrders, savePrice } from "@/lib/files";
 import { Find, Foot, Top } from "./Shell";
 import { shot } from "./Rows";
 import Doc from "./Doc";
 import { hint, Ico, Purse } from "./Home";
 import { Chat, Chats, MyManager } from "./Chat";
+import { Badge, Cargo, Claim, Docs, OnTheWay } from "./Cargo";
 import { asHead, BossBar } from "./Boss";
 import { BidRows, Bids, OneBid } from "./Bids";
 import { Apply, Board, Dealers, Requests, Ships, StaffBar } from "./Staff";
 
-const DEAL: [string, string][] = [["", "Обзор"], ["orders", "Заказы"], ["bids", "Запросы цены"], ["bought", "Ранее заказанные"], ["fav", "Избранное и сравнение"], ["money", "Взаиморасчёты"], ["price", "Прайс-лист"], ["chat", "Мой менеджер"], ["company", "Компания и доступы"], ["help", "Поддержка дилера"]];
+const DEAL: [string, string][] = [["", "Обзор"], ["orders", "Заказы"], ["docs", "Документы"], ["bids", "Запросы цены"], ["bought", "Ранее заказанные"], ["fav", "Избранное и сравнение"], ["money", "Взаиморасчёты"], ["price", "Прайс-лист"], ["chat", "Мой менеджер"], ["company", "Компания и доступы"], ["help", "Поддержка дилера"]];
 const STAFF: [string, string][] = [["", "Обзор"], ["dealers", "Мои дилеры"], ["orders", "Заказы дилеров"], ["bids", "Запросы цены"], ["chat", "Сообщения"], ["ships", "Отправки"], ["requests", "Заявки на опт"]];
 
 export default function Lk({ path }: { path: string[] }) {
@@ -24,7 +25,7 @@ export default function Lk({ path }: { path: string[] }) {
   const bids = () => (b ? <OneBid d={d} id={b} /> : <Bids d={d} />);
   const body: Record<string, () => ReactNode> = staff
     ? { "": () => <Board d={d} />, dealers: () => <Dealers d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={d.orders.filter(sent)} />), bids, chat: () => <Chats d={d} id={b} />, ships: () => <Ships d={d} />, requests: () => <Requests d={d} /> }
-    : { "": () => <Home d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={ordersOf(d)} />), bids, chat: () => <Chat key={d.dealer + b} d={d} order={b} />, bought: () => <Bought d={d} />, fav: () => <Fav d={d} />, money: () => <Money d={d} />, price: () => <PriceList d={d} />, company: () => <Company d={d} />, help: () => <Help d={d} /> };
+    : { "": () => <Home d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={ordersOf(d)} />), bids, docs: () => <Docs d={d} />, chat: () => <Chat key={d.dealer + b} d={d} order={b} />, bought: () => <Bought d={d} />, fav: () => <Fav d={d} />, money: () => <Money d={d} />, price: () => <PriceList d={d} />, company: () => <Company d={d} />, help: () => <Help d={d} /> };
   const badge = (k: string) => (k === "chat" ? (staff ? d.dealers.reduce((s, x) => s + unread(d, x.id), 0) : d.view ? 0 : unread(d, d.dealer)) : k === "bids" ? d.bids.filter((x) => (staff ? x.state === "new" : x.state === "reply" && x.dealer === d.dealer)).length : !staff ? (d.chief && k === "orders" ? ordersOf(d).filter((o) => o.status === "boss").length : 0) : k === "orders" ? d.orders.filter((o) => o.status === "check").length : k === "requests" ? d.requests.filter((r) => r.state === "new").length : 0);
   return (
     <><Top find={<Find />} />
@@ -38,7 +39,6 @@ export default function Lk({ path }: { path: string[] }) {
 }
 
 const Pay = ({ o }: { o: Order }) => { const [t, c] = pay(o); return t ? <span className={"pay " + c}>{t}</span> : null; };
-const Badge = ({ s }: { s: Status }) => <span className={"badge " + s}>{STATUS[s]}</span>;
 export const Tot = ({ items }: { items: [string, ReactNode, string?][] }) => <dl className="tots">{items.map(([t, v, c]) => <div key={t} className={c}><dt>{t}</dt><dd>{v}</dd></div>)}</dl>;
 const It = ({ l, note }: { l: { img: string; sku: string; name: string }; note?: string }) => <div className="it"><img src={shot(l.img, "s")} alt="" loading="lazy" width={44} height={44} /><div><Link href={`/?q=${l.sku}`}>{l.name}</Link><small>{l.sku}{note && <b className="warn"> {note}</b>}</small></div></div>;
 
@@ -49,6 +49,7 @@ function Home({ d }: { d: DB }) {
     <Purse d={d} />
     {boss.length > 0 && <div className="bidnew"><h2>Ждут вашего подтверждения</h2><OrderRows list={boss} d={d} /></div>}
     {bids.length > 0 && <div className="bidnew"><h2>Менеджер ответил ценой</h2><BidRows list={bids} d={d} /></div>}
+    <OnTheWay d={d} />
     <div className="cols">
       <div>
         <h2>Последние заказы</h2>
@@ -73,15 +74,15 @@ export function OrderRows({ list, d }: { list: Order[]; d: DB }) {
       <td><Link href={`/lk/orders/${o.no}`}><b>№ {o.no}</b></Link><small>{day(o.at)}, {o.src}{o.own && `, ваш ${o.own}`}</small></td>
       {staff && <td>{dealerOf(d, o.dealer).name}</td>}
       <td className="wide"><Thumbs o={o} /></td>
-      <td><Badge s={o.status} />{o.over && o.status === "check" && <small className="warn">сверх лимита</small>}{o.track && o.status === "ship" && <small>накладная {o.track}</small>}</td>
+      <td><Badge o={o} />{o.over && o.status === "check" && <small className="warn">сверх лимита</small>}{o.track && o.status === "road" && <small>трек-номер {o.track}</small>}</td>
       <td><Pay o={o} /></td><td className="n"><b>{rub(o.sum)}</b><small>{o.lines.length} поз.</small></td></tr>)}
   </tbody></table></div>;
 }
 type Tab = Status | "" | "debt";
-const TABS: [Tab, string][] = [["", "Все"], ["boss", "Ждут руководителя"], ["check", "На согласовании"], ["ok", "Счёт выставлен"], ["ship", "Отправлены"], ["done", "Получены"], ["debt", "К оплате"], ["no", "Отменены"]];
+const TABS: [Tab, string][] = [["", "Все"], ["boss", "Ждут руководителя"], ["check", "На согласовании"], ["ok", "Счёт выставлен"], ["pack", "Сборка"], ["ship", "Отправлены"], ["road", "В пути"], ["done", "Получены"], ["debt", "К оплате"], ["no", "Отменены"]];
 function Orders({ d, list }: { d: DB; list: Order[] }) {
   const [st, setSt] = useState<Tab>(""), [days, setDays] = useState(0), [q, setQ] = useState(""), [n, setN] = useState(15), low = q.trim().toLowerCase(), staff = d.role === "manager";
-  const has = (o: Order) => [o.no, o.own, dealerOf(d, o.dealer).name, ...o.lines.map((l) => l.sku + " " + l.name)].some((x) => x.toLowerCase().includes(low));
+  const has = (o: Order) => [o.no, o.own, o.track ?? "", o.upd ?? "", dealerOf(d, o.dealer).name, ...o.lines.map((l) => l.sku + " " + l.name)].some((x) => x.toLowerCase().includes(low));
   const base = list.filter((o) => (!days || o.at > Date.now() - days * DAY) && (!low || has(o)));
   const is = (o: Order, s: Tab) => !s || (s === "debt" ? owes(o) : o.status === s), vis = base.filter((o) => is(o, st));
   return <>
@@ -98,20 +99,18 @@ function Orders({ d, list }: { d: DB; list: Order[] }) {
 function One({ d, no }: { d: DB; no: string }) {
   const o = d.orders.find((x) => x.no === no), staff = d.role === "manager";
   if (!o || (!staff && o.dealer !== d.dealer) || ((staff || d.view) && !sent(o))) return <><h1>Заказ не найден</h1><p className="box">Он мог быть оформлен на другую организацию. <Link href="/lk/orders">Все заказы</Link></p></>;
-  const flow: Status[] = o.boss ? ["boss", ...STEPS] : STEPS, at = flow.indexOf(o.status), open = o.status !== "boss" && o.status !== "check" && o.status !== "no";
+  const flow = flowOf(o), at = flow.indexOf(o.status), open = o.status !== "boss" && o.status !== "check" && o.status !== "no";
   return <>
     <p className="way"><Link href="/lk/orders">Заказы</Link></p>
     <div className="head"><h1>Заказ № {o.no}</h1><p className="tot">от {day(o.at)}, {rub(o.sum)}</p>{canBuy(d) && !staff && o.status !== "boss" && <div className="tools"><button type="button" className="add" onClick={() => again(o.lines)}>Повторить заказ</button></div>}</div>
     {staff && <StaffBar o={o} d={d} />}
     {!staff && (o.status === "boss" || o.boss?.no !== undefined) && <div className="box staff"><BossBar o={o} d={d} /></div>}
-    {o.status === "no" ? <p className="box">Заказ отменён.</p> : <ol className={"steps" + (o.boss ? " five" : "")}>{flow.map((s, i) => <li key={s} className={i < at ? "past" : i === at ? "now" : ""}>{STATUS[s]}<small>{i === 0 ? day(o.at) : s === "ship" && o.shipAt ? day(o.shipAt) : " "}</small></li>)}</ol>}
+    {o.status === "no" ? <p className="box">Заказ отменён.</p> : <ol className="steps" style={{ "--n": flow.length } as CSSProperties}>{flow.map((s, i) => <li key={s} className={i < at ? "past" : i === at ? "now" : ""}>{stName(o, s)}<small>{i === 0 ? day(o.at) : i <= at && o.log?.[s] ? day(o.log[s]!) : " "}</small></li>)}</ol>}
     <div className="cols three">
       <div className="box"><h2>Документы</h2>
         {open ? <p><Link href={`/lk/doc/schet/${o.no}`}>Счёт на оплату № {o.no}</Link></p> : <p className="mute">{o.status === "no" ? "По отменённому заказу документов нет." : o.status === "boss" ? "Счёт откроется, когда заказ подтвердит руководитель и согласует менеджер." : "Счёт откроется, когда менеджер согласует заказ."}</p>}
-        {o.upd && <p><Link href={`/lk/doc/upd/${o.no}`}>УПД № {o.upd}</Link></p>}<p><Pay o={o} /></p></div>
-      <div className="box"><h2>Доставка</h2><p>{o.way}</p><p className="mute">{o.address}</p>
-        {o.carrier && <p>{o.carrier}{o.track ? <>, накладная <b>{o.track}</b></> : ", накладная ещё не пришла"}</p>}
-        {o.status === "ship" && !staff && !d.view && <button type="button" className="link" onClick={() => { patch(o.no, () => ({ status: "done" })); say("Отметили получение"); }}>Груз получен</button>}</div>
+        {o.upd && <p><Link href={`/lk/doc/upd/${o.no}`}>УПД № {o.upd}</Link></p>}{o.track && <p><Link href={`/lk/doc/tn/${o.no}`}>Транспортная накладная</Link></p>}{o.claim && (staff || d.view) && <p><Link href={`/lk/doc/rash/${o.no}`}>Акт о расхождениях</Link></p>}{!staff && !d.view && o.status === "done" && <Claim o={o} />}<p><Pay o={o} /></p></div>
+      <Cargo o={o} d={d} />
       <div className="box"><h2>Сведения</h2><p>{dealerOf(d, o.dealer).name}</p><p className="mute">Оформлен: {o.src}{o.by && `, ${o.by}`}<br />{o.boss?.ok && <>Подтвердил руководитель: {o.boss.ok}<br /></>}Номер в 1С (имитация): ЦБ-{o.no.padStart(6, "0")}{o.own && <><br />Ваш номер: {o.own}</>}</p>{o.comment && <p>{o.comment}</p>}{sent(o) && !d.view && <p><Link href={`/lk/chat/${staff ? o.dealer : o.no}`}>{staff ? "Написать дилеру" : "Спросить менеджера об этом заказе"}</Link></p>}</div>
     </div>
     <div className="scroll"><table className="tb cards goods"><thead><tr><th>Товар</th><th className="n">Цена</th><th className="n">Кол-во</th><th className="n">Сумма</th></tr></thead><tbody>
@@ -172,7 +171,7 @@ function Money({ d }: { d: DB }) {
     <h2>Оплаченные</h2><Upds list={list.filter((o) => !owes(o))} />
   </>;
 }
-const Upds = ({ list }: { list: Order[] }) => !list.length ? <p className="box">Таких документов нет.</p> : <div className="scroll"><table className="tb cards"><thead><tr><th>УПД</th><th>Заказ</th><th>Оплата</th><th className="n">Сумма</th></tr></thead><tbody>{list.map((o) => <tr key={o.no}><td><Link href={`/lk/doc/upd/${o.no}`}>{o.upd}</Link><small>{day(o.shipAt!)}</small></td><td><Link href={`/lk/orders/${o.no}`}>№ {o.no}</Link></td><td><Pay o={o} /></td><td className="n"><b>{rub(o.sum)}</b></td></tr>)}</tbody></table></div>;
+const Upds = ({ list }: { list: Order[] }) => !list.length ? <p className="box">Таких документов нет.</p> : <div className="scroll"><table className="tb cards"><thead><tr><th>УПД</th><th>Заказ</th><th>Оплата</th><th className="n">Сумма</th></tr></thead><tbody>{list.map((o) => <tr key={o.no}><td><Link href={`/lk/doc/upd/${o.no}`}>{o.upd}</Link><small>{day(o.shipAt!)}</small></td><td><Link href={`/lk/orders/${o.no}`}>№ {o.no}</Link></td><td><Pay o={o} /></td><td className="n"><b>{rub(dueSum(o))}</b></td></tr>)}</tbody></table></div>;
 
 function PriceList({ d }: { d: DB }) {
   const [busy, setBusy] = useState(false);
