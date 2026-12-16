@@ -9,11 +9,12 @@ import Doc from "./Doc";
 import { hint, Ico, Purse } from "./Home";
 import { Chat, Chats, MyManager } from "./Chat";
 import { Badge, Cargo, Claim, Docs, OnTheWay } from "./Cargo";
+import { SaveSet, Sets } from "./Sets";
 import { asHead, BossBar } from "./Boss";
 import { BidRows, Bids, OneBid } from "./Bids";
 import { Apply, Board, Dealers, Requests, Ships, StaffBar } from "./Staff";
 
-const DEAL: [string, string][] = [["", "Обзор"], ["orders", "Заказы"], ["docs", "Документы"], ["bids", "Запросы цены"], ["bought", "Ранее заказанные"], ["fav", "Избранное и сравнение"], ["money", "Взаиморасчёты"], ["price", "Прайс-лист"], ["chat", "Мой менеджер"], ["company", "Компания и доступы"], ["help", "Поддержка дилера"]];
+const DEAL: [string, string][] = [["", "Обзор"], ["orders", "Заказы"], ["sets", "Шаблоны заказов"], ["docs", "Документы"], ["bids", "Запросы цены"], ["bought", "Ранее заказанные"], ["fav", "Избранное и сравнение"], ["money", "Взаиморасчёты"], ["price", "Прайс-лист"], ["chat", "Мой менеджер"], ["company", "Компания и доступы"], ["help", "Поддержка дилера"]];
 const STAFF: [string, string][] = [["", "Обзор"], ["dealers", "Мои дилеры"], ["orders", "Заказы дилеров"], ["bids", "Запросы цены"], ["chat", "Сообщения"], ["ships", "Отправки"], ["requests", "Заявки на опт"]];
 
 export default function Lk({ path }: { path: string[] }) {
@@ -25,7 +26,7 @@ export default function Lk({ path }: { path: string[] }) {
   const bids = () => (b ? <OneBid d={d} id={b} /> : <Bids d={d} />);
   const body: Record<string, () => ReactNode> = staff
     ? { "": () => <Board d={d} />, dealers: () => <Dealers d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={d.orders.filter(sent)} />), bids, chat: () => <Chats d={d} id={b} />, ships: () => <Ships d={d} />, requests: () => <Requests d={d} /> }
-    : { "": () => <Home d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={ordersOf(d)} />), bids, docs: () => <Docs d={d} />, chat: () => <Chat key={d.dealer + b} d={d} order={b} />, bought: () => <Bought d={d} />, fav: () => <Fav d={d} />, money: () => <Money d={d} />, price: () => <PriceList d={d} />, company: () => <Company d={d} />, help: () => <Help d={d} /> };
+    : { "": () => <Home d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={ordersOf(d)} />), bids, sets: () => <Sets d={d} />, docs: () => <Docs d={d} />, chat: () => <Chat key={d.dealer + b} d={d} order={b} />, bought: () => <Bought d={d} />, fav: () => <Fav d={d} />, money: () => <Money d={d} />, price: () => <PriceList d={d} />, company: () => <Company d={d} />, help: () => <Help d={d} /> };
   const badge = (k: string) => (k === "chat" ? (staff ? d.dealers.reduce((s, x) => s + unread(d, x.id), 0) : d.view ? 0 : unread(d, d.dealer)) : k === "bids" ? d.bids.filter((x) => (staff ? x.state === "new" : x.state === "reply" && x.dealer === d.dealer)).length : !staff ? (d.chief && k === "orders" ? ordersOf(d).filter((o) => o.status === "boss").length : 0) : k === "orders" ? d.orders.filter((o) => o.status === "check").length : k === "requests" ? d.requests.filter((r) => r.state === "new").length : 0);
   return (
     <><Top find={<Find />} />
@@ -102,7 +103,7 @@ function One({ d, no }: { d: DB; no: string }) {
   const flow = flowOf(o), at = flow.indexOf(o.status), open = o.status !== "boss" && o.status !== "check" && o.status !== "no";
   return <>
     <p className="way"><Link href="/lk/orders">Заказы</Link></p>
-    <div className="head"><h1>Заказ № {o.no}</h1><p className="tot">от {day(o.at)}, {rub(o.sum)}</p>{canBuy(d) && !staff && o.status !== "boss" && <div className="tools"><button type="button" className="add" onClick={() => again(o.lines)}>Повторить заказ</button></div>}</div>
+    <div className="head"><h1>Заказ № {o.no}</h1><p className="tot">от {day(o.at)}, {rub(o.sum)}</p>{canBuy(d) && !staff && o.status !== "boss" && <div className="tools"><button type="button" className="add" onClick={() => again(o.lines)}>Повторить заказ</button><SaveSet lines={o.lines} className="btn ghost" /></div>}</div>
     {staff && <StaffBar o={o} d={d} />}
     {!staff && (o.status === "boss" || o.boss?.no !== undefined) && <div className="box staff"><BossBar o={o} d={d} /></div>}
     {o.status === "no" ? <p className="box">Заказ отменён.</p> : <ol className="steps" style={{ "--n": flow.length } as CSSProperties}>{flow.map((s, i) => <li key={s} className={i < at ? "past" : i === at ? "now" : ""}>{stName(o, s)}<small>{i === 0 ? day(o.at) : i <= at && o.log?.[s] ? day(o.log[s]!) : " "}</small></li>)}</ol>}

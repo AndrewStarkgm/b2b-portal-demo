@@ -28,19 +28,20 @@ export type Dealer = { id: string; name: string; inn: string; kpp: string; city:
 export type Request = { id: string; name: string; inn: string; contact: string; phone: string; at: number; state: "new" | "ok" | "no" };
 /** Запрос своей цены: строки корзины с обычной ценой, ответ менеджера — цены по тем же строкам */
 export type Bid = { id: string; dealer: string; at: number; off: number; note: string; lines: OLine[]; state: "new" | "reply" | "used" | "no"; prices?: number[]; text?: string; until?: number; order?: string } & Pick<Order, "way" | "address" | "comment" | "own">;
+export type OrderSet = { id: string; dealer: string; name: string; lines: Line[] };
 export type Msg = { from: "dealer" | "manager"; who: string; at: number; text: string; order?: string; bid?: string };
 export type Person = { name: string; role: string; mail: string; on: boolean; limit?: number };
 export type DB = {
   v: number; born: number; role: Role; dealer: string; view: boolean; last: number; chief: boolean; // chief — посетитель играет руководителя дилера
   dealers: Dealer[]; orders: Order[]; requests: Request[]; people: Record<string, Person[]>;
-  carts: Record<string, Line[]>; fav: Line[]; chats: Record<string, Msg[]>; seen: Record<string, number>; // переписка по дилерам; когда каждая сторона её читала
+  carts: Record<string, Line[]>; fav: Line[]; sets: OrderSet[]; chats: Record<string, Msg[]>; seen: Record<string, number>; // переписка по дилерам; когда каждая сторона её читала
   bids: Bid[]; tour: number; // путь на 2 минуты: 0 предложить, 1–5 шаг, 6 пройден, −1 закрыт
 };
 export const ME = ["zav", "snab"]; // обе организации одного закупщика
 export const SELLER = { name: "ООО «ИнструментОпт»", inn: "0000000017", kpp: "000001001", addr: "660000, г. Красноярск, ул. Примерная, 1" };
 export const MANAGER = { name: "Ирина Соколова", post: "Ваш менеджер", phone: "+7 000 000-00-17", mail: "sokolova@example.ru", hours: "Пн–пт, 9:00–18:00 по Красноярску", deputy: "Если не отвечает: Олег Климов, +7 000 000-00-18" };
 
-const V = 6, KEY = "b2b-demo-v5";
+const V = 7, KEY = "b2b-demo-v5";
 const D = (id: string, name: string, n: number, city: string, type: Price, limit: number, days: number, access: Dealer["access"], contact: string): Dealer =>
   ({ id, name, inn: "00000001" + n, kpp: "000001001", city, type, limit, days, mail: `${id}@example.ru`, access, contact, addr: [`г. ${city}, ул. Складская, ${n - 10}`, `г. ${city}, пр. Примерный, ${n}, магазин`] });
 const DEALERS: Dealer[] = [
@@ -119,6 +120,7 @@ function build(): DB {
     requests: [{ id: "r1", name: "ООО «Мастер-Двор»", inn: "0000000131", contact: "Алексей Рябов", phone: "+7 000 000-00-31", at: now - DAY, state: "new" }],
     people: Object.fromEntries(DEALERS.map((d) => [d.id, [{ name: d.contact, role: "Закупщик", mail: d.mail, on: true, limit: BUYER_MAX }, { name: "Марина Белова", role: "Руководитель, подтверждает заказы", mail: `dir-${d.id}@example.ru`, on: true }, { name: "Елена Орлова", role: "Бухгалтер, только документы", mail: `buh-${d.id}@example.ru`, on: true }]])),
     carts: {}, fav: [], tour: 0, seen: { "dealer:zav": now - DAY / 2, "manager:zav": now },
+    sets: [["На неделю", 3, 5, 10], ["Расходники на участок", 9, 4, 24]].map(([name, from, n, q], i) => ({ id: "s" + i, dealer: "zav", name: String(name), lines: pool.filter((p) => p.r < 1500).slice(Number(from), Number(from) + Number(n)).map((p) => poolLine(p.id, fit(Number(q), p.pack))) })),
     chats: talk,
     bids: [bid("12", "kvarc", now - 2 * 36e5, 0, 7, "Выиграли поставку на стройку. Если дадите семь процентов, заберём всё сразу."), reply],
   };
@@ -193,15 +195,26 @@ export const toggleFav = (ls: Line[], on?: boolean) => update((d) => {
   return { fav: add ? [...d.fav, ...ls.filter((l) => !has(l))] : d.fav.filter((x) => !ls.some((l) => l.id === x.id)) };
 });
 const nextNo = (d: DB) => String(Math.max(...d.orders.map((x) => Number(x.no))) + 3);
-export function place(o: Pick<Order, "way" | "address" | "comment" | "own">): string {
-  const d = get(), me = dealerOf(d), { rows, sum } = calc(cartOf(d), me.type), no = nextNo(d), mgr = d.role === "manager", max = buyerMax(d), boss = max !== null && sum > max ? { limit: max } : undefined;
+export function place(o: Pick<Order, "way" | "address" | "comment" | "own">, set?: Line[]): string { // set — заказ по шаблону, корзину не трогаем
+  const d = get(), me = dealerOf(d), { rows, sum } = calc(set ?? cartOf(d), me.type), no = nextNo(d), mgr = d.role === "manager", max = buyerMax(d), boss = max !== null && sum > max ? { limit: max } : undefined;
   const order: Order = {
     ...o, no, dealer: me.id, at: Date.now(), src: mgr ? "менеджер" : "сайт", status: mgr ? "ok" : boss ? "boss" : "check", log: mgr ? { ok: Date.now() } : {}, by: who(d), boss, sum, over: debtOf(d) + sum > me.limit,
     lines: rows.map(({ l, q, price, note }) => ({ ...l, q, price, note })),
   };
-  update((x) => ({ orders: [order, ...x.orders], carts: { ...x.carts, [cartKey(x)]: [] } }));
+  update((x) => ({ orders: [order, ...x.orders], ...(set ? {} : { carts: { ...x.carts, [cartKey(x)]: [] } }) }));
   return no;
 }
+/* шаблоны заказов */
+/** то же название — обновляем старый шаблон; возвращает true, если он был */
+export function saveSet(name: string, ls: Line[]): boolean {
+  const d = get(), m = new Map<number, Line>(); // акция могла разбить товар на две строки
+  for (const { id, sku, name: t, img, sub: k, pack, q, a, b, r } of ls) m.set(id, { id, sku, name: t, img, sub: k, pack, a, b, r, q: q + (m.get(id)?.q ?? 0) });
+  const old = d.sets.find((x) => x.dealer === d.dealer && x.name.toLowerCase() === name.toLowerCase()), lines = [...m.values()];
+  update((x) => ({ sets: old ? x.sets.map((y) => (y.id === old.id ? { ...y, name, lines } : y)) : [{ id: "s" + Date.now(), dealer: x.dealer, name, lines }, ...x.sets] }));
+  return !!old;
+}
+export const setLines = (id: string, lines: Line[]) => update((d) => ({ sets: d.sets.map((x) => (x.id === id ? { ...x, lines } : x)) }));
+export const dropSet = (id: string) => update((d) => ({ sets: d.sets.filter((x) => x.id !== id) }));
 /* чат с менеджером */
 const NOMSG: Msg[] = [];
 export const chatOf = (d: DB, id: string) => d.chats[id] ?? NOMSG;

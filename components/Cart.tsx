@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { approve, buyerMax, canBuy, cartOf, dealerOf, debtOf, dropLines, headOf, ME, num, place, rub, say, setQty, STATUS, toggleFav, typeOf, update, useDemo, word } from "@/lib/demo";
 import { calc, type Line } from "@/lib/promo";
 import { BossBar } from "./Boss";
+import { SaveSet } from "./Sets";
 import { AskPrice } from "./Bids";
 import { Find, Foot, Offer, Top } from "./Shell";
 import { shot } from "./Rows";
@@ -46,12 +47,13 @@ export default function Cart() {
           {mgr && <label className="tools">Заказ за дилера <select value={d.dealer} onChange={(e) => { const id = e.target.value; update(() => ({ dealer: id })); }}>{d.dealers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
         </div>
         <Upload open={list || !lines.length} />
-        {!lines.length ? <p className="box">В корзине пока пусто. Отметьте товары галочками в <Link href="/">каталоге</Link>, вставьте список выше или повторите <Link href="/lk/orders">прошлый заказ</Link>.</p> :
+        {!lines.length ? <p className="box">В корзине пока пусто. Отметьте товары галочками в <Link href="/">каталоге</Link>, вставьте список выше повторите <Link href="/lk/orders">прошлый заказ</Link> или возьмите <Link href="/lk/sets">шаблон</Link>.</p> :
           <div className="cartgrid">
             <section>
               <div className="cartbar">
                 <label><input type="checkbox" checked={all} onChange={() => setSel(all ? [] : lines.map((l) => l.id))} />{on.length ? `Выбрано: ${on.length}` : "Выбрать все"}</label>
                 {on.length > 0 && <><button type="button" className="link" onClick={() => { dropLines(on); setSel([]); }}>Удалить выбранные</button><button type="button" className="link" onClick={() => { toggleFav(lines.filter((l) => on.includes(l.id)), true); say("Добавлено в избранное"); }}>В избранное</button></>}
+                {!mgr && <SaveSet lines={lines} />}
                 <button type="button" className="link end" onClick={() => { const was = lines; dropLines(lines.map((l) => l.id)); setSel([]); say(`Корзина очищена, было позиций: ${was.length}`); }}>Очистить корзину</button>
               </div>
               <ul className="clist">{lines.map((l) => {

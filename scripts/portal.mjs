@@ -155,6 +155,15 @@ await go("/lk/doc/akt/365"); assert.equal(n(await p.locator(".doc tr:last-child 
 await go("/lk/docs"); await p.locator(".tabs button", { hasText: "Акты" }).click(); assert.equal(await p.locator(".docs tbody tr").count(), 1); await p.locator(".tabs button", { hasText: "Все" }).click(); await p.getByLabel("Поиск по документам").fill("40999111"); assert.equal(await p.locator(".docs tbody tr").count(), 1); await p.getByLabel("Поиск по документам").fill(""); await shot("docs", true);
 for (const h of await p.locator(".docs tbody td:first-child a").evaluateAll((a) => a.slice(0, 12).map((x) => x.getAttribute("href")))) { await p.goto(new URL(h, U).href); await p.waitForSelector(".doc"); assert.doesNotMatch(await txt(".doc"), /ещё не готов/, h); } ok("документы из списка открываются");
 
+// 6д. шаблоны: сохранить из корзины и из заказа, поправить, заказать одним нажатием
+await go("/"); await p.getByText("Начать заново").click(); await p.waitForTimeout(600); await tour.getByText("Посмотрю сам").click();
+await fill(10); await p.getByText("Сохранить как шаблон").click(); await p.getByLabel("Название шаблона").fill("Молотки"); await p.getByLabel("Название шаблона").press("Enter"); await p.waitForTimeout(200);
+await go("/lk/sets"); assert.equal(await p.locator(".set-c").count(), 3); await shot("sets", true); const one = p.locator(".set-c", { hasText: "Молотки" });
+await one.getByText("Изменить").click(); await one.locator(".q").fill("20"); await one.locator(".q").press("Enter"); await one.getByText("Готово").click(); const ss = n(await one.locator(".set-s b").innerText()); assert.equal(ss, 20 * 701);
+await one.getByText("Заказать сейчас").click(); await p.waitForURL(/lk\/orders\//); assert.equal(n((await txt(".head .tot")).split(", ")[1]), ss); await go("/cart"); assert.equal(await cartN(), 1); ok("шаблон: заказ одним нажатием, корзина на месте");
+await go("/lk/orders"); await p.locator(".orders a").nth(3).click(); await p.waitForTimeout(500); await p.getByText("Сохранить как шаблон").click(); await p.getByLabel("Название шаблона").fill("молотки"); await p.locator(".saveset .btn").click(); await go("/lk/sets"); assert.equal(await p.locator(".set-c").count(), 3); // то же имя — обновили
+const first = p.locator(".set-c").first(); await first.getByText("Изменить").click(); await first.getByText("Удалить шаблон").click(); await p.waitForTimeout(200); assert.equal(await p.locator(".set-c").count(), 2); ok("шаблон из прошлого заказа, обновление и удаление");
+
 // 7. телефон: лишней ширины нет
 const m = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), q = await m.newPage();
 q.on("pageerror", (e) => bad.push(String(e)));
@@ -164,7 +173,7 @@ for (let i = 1; i < 6; i++) { await q.getByText(`Шаг ${i} из 5`).waitFor();
   assert.ok(a <= b, `шаг ${i}: подсказка закрывает кнопку, ${a} > ${b}`); assert.ok(await q.evaluate(() => document.documentElement.scrollWidth) <= 390); await q.locator(".tour").getByText("Дальше", { exact: true }).click(); }
 await q.waitForURL(/doc\/schet/); ok("телефон: путь пройден, подсказка не закрывает кнопки");
 await q.goto(U + "/lk"); await q.evaluate(() => localStorage.clear()); await q.goto(U + "/"); await q.locator(".tour").getByText("Посмотрю сам").click();
-for (const u of ["/", "/?cat=1", "/promo", "/lk/bids", "/lk/bids/11", "/lk/chat", "/lk/docs", "/lk", "/lk/orders", "/lk/money", "/lk/bought", "/lk/company", "/lk/orders/3256", "/lk/fav", "/cart"]) {
+for (const u of ["/", "/?cat=1", "/promo", "/lk/bids", "/lk/bids/11", "/lk/chat", "/lk/docs", "/lk/sets", "/lk", "/lk/orders", "/lk/money", "/lk/bought", "/lk/company", "/lk/orders/3256", "/lk/fav", "/cart"]) {
   await q.goto(U + u); await q.waitForTimeout(700);
   if (u === "/?cat=1") { await q.locator(".rows .ck input").nth(0).check(); await q.locator(".rows .ck input").nth(1).check(); await q.waitForTimeout(150); await q.screenshot({ path: "shots/m-select.png" }); await q.locator(".bulk .add").click(); await q.waitForTimeout(200); }
   const w = await q.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(w[0] <= 390, `${u}: ширина ${w}`);

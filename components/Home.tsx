@@ -42,6 +42,7 @@ export function Again({ d }: { d: DB }) {
 const I: Record<string, string> = {
   home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", cat: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", cart: "M2 4h3l3 11h10l3-8H6M9 20h.01M17 20h.01",
   orders: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", me: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6", bought: "M4 12a8 8 0 108-8c-3 0-5 1-7 4M4 3v5h5M12 8v5l3 2",
+  sets: "M7 3h10v4H7zM5 5H4v16h16V5h-1M8 12h8M8 16h5",
   bids: "M6 18L18 6M8 9a2 2 0 100-4 2 2 0 000 4zM16 19a2 2 0 100-4 2 2 0 000 4z",
   chat: "M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5",
   docs: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
@@ -77,5 +78,5 @@ export function hint(d: DB, k: string): string {
   if (k === "bought") return `товаров ${purchases(d).all.length}`;
   if (k === "fav") return d.fav.length ? `товаров ${d.fav.length}` : "пока пусто";
   if (k === "dealers") return `всего ${d.dealers.length}`;
-  return ({ bids: "скидки", chat: d.role === "manager" ? "дилеры" : "чат и контакты", docs: "УПД, накладные", money: "долг и акты", price: "файл Excel", company: "адреса, люди", help: "материалы", ships: "накладные", requests: "новые дилеры" } as Record<string, string>)[k] ?? "";
+  return ({ sets: "заказ в один клик", bids: "скидки", chat: d.role === "manager" ? "дилеры" : "чат и контакты", docs: "УПД, накладные", money: "долг и акты", price: "файл Excel", company: "адреса, люди", help: "материалы", ships: "накладные", requests: "новые дилеры" } as Record<string, string>)[k] ?? "";
 }
