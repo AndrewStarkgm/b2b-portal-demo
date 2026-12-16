@@ -7,10 +7,11 @@ import { Find, Foot, Top } from "./Shell";
 import { shot } from "./Rows";
 import Doc from "./Doc";
 import { hint, Ico, Purse } from "./Home";
+import { BidRows, Bids, OneBid } from "./Bids";
 import { Apply, Board, Dealers, Requests, Ships, StaffBar } from "./Staff";
 
-const DEAL: [string, string][] = [["", "Обзор"], ["orders", "Заказы"], ["bought", "Ранее заказанные"], ["fav", "Избранное и сравнение"], ["money", "Взаиморасчёты"], ["price", "Прайс-лист"], ["company", "Компания и доступы"], ["help", "Поддержка дилера"]];
-const STAFF: [string, string][] = [["", "Обзор"], ["dealers", "Мои дилеры"], ["orders", "Заказы дилеров"], ["ships", "Отправки"], ["requests", "Заявки на опт"]];
+const DEAL: [string, string][] = [["", "Обзор"], ["orders", "Заказы"], ["bids", "Запросы цены"], ["bought", "Ранее заказанные"], ["fav", "Избранное и сравнение"], ["money", "Взаиморасчёты"], ["price", "Прайс-лист"], ["company", "Компания и доступы"], ["help", "Поддержка дилера"]];
+const STAFF: [string, string][] = [["", "Обзор"], ["dealers", "Мои дилеры"], ["orders", "Заказы дилеров"], ["bids", "Запросы цены"], ["ships", "Отправки"], ["requests", "Заявки на опт"]];
 
 export default function Lk({ path }: { path: string[] }) {
   const d = useDemo(), [a = "", b = "", c = ""] = path;
@@ -18,10 +19,11 @@ export default function Lk({ path }: { path: string[] }) {
   if (a === "doc" && d.role !== "guest") return <Doc d={d} type={b} id={decodeURIComponent(c)} />;
   if (d.role === "guest") return <><Top find={<Find />} /><main className="page"><Apply d={d} /></main><Foot /></>;
   const staff = d.role === "manager", menu = staff ? STAFF : DEAL, me = dealerOf(d);
+  const bids = () => (b ? <OneBid d={d} id={b} /> : <Bids d={d} />);
   const body: Record<string, () => ReactNode> = staff
-    ? { "": () => <Board d={d} />, dealers: () => <Dealers d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={d.orders} />), ships: () => <Ships d={d} />, requests: () => <Requests d={d} /> }
-    : { "": () => <Home d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={ordersOf(d)} />), bought: () => <Bought d={d} />, fav: () => <Fav d={d} />, money: () => <Money d={d} />, price: () => <PriceList d={d} />, company: () => <Company d={d} />, help: () => <Help /> };
-  const badge = (k: string) => (!staff ? 0 : k === "orders" ? d.orders.filter((o) => o.status === "check").length : k === "requests" ? d.requests.filter((r) => r.state === "new").length : 0);
+    ? { "": () => <Board d={d} />, dealers: () => <Dealers d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={d.orders} />), bids, ships: () => <Ships d={d} />, requests: () => <Requests d={d} /> }
+    : { "": () => <Home d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={ordersOf(d)} />), bids, bought: () => <Bought d={d} />, fav: () => <Fav d={d} />, money: () => <Money d={d} />, price: () => <PriceList d={d} />, company: () => <Company d={d} />, help: () => <Help /> };
+  const badge = (k: string) => (k === "bids" ? d.bids.filter((x) => (staff ? x.state === "new" : x.state === "reply" && x.dealer === d.dealer)).length : !staff ? 0 : k === "orders" ? d.orders.filter((o) => o.status === "check").length : k === "requests" ? d.requests.filter((r) => r.state === "new").length : 0);
   return (
     <><Top find={<Find />} />
       <main className={"lk" + (a ? " in" : "") + (b ? " deep" : "")}>
@@ -39,10 +41,11 @@ export const Tot = ({ items }: { items: [string, ReactNode, string?][] }) => <dl
 const It = ({ l, note }: { l: { img: string; sku: string; name: string }; note?: string }) => <div className="it"><img src={shot(l.img, "s")} alt="" loading="lazy" width={44} height={44} /><div><Link href={`/?q=${l.sku}`}>{l.name}</Link><small>{l.sku}{note && <b className="warn"> {note}</b>}</small></div></div>;
 
 function Home({ d }: { d: DB }) {
-  const list = ordersOf(d), due = purchases(d).due;
+  const list = ordersOf(d), due = purchases(d).due, bids = d.bids.filter((x) => x.dealer === d.dealer && x.state === "reply");
   return <>
     <h1>Обзор</h1>
     <Purse d={d} />
+    {bids.length > 0 && <div className="bidnew"><h2>Менеджер ответил ценой</h2><BidRows list={bids} d={d} /></div>}
     <div className="cols">
       <div>
         <h2>Последние заказы</h2>

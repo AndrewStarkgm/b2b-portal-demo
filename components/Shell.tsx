@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { calc } from "@/lib/promo";
 import { Dock } from "./Home";
+import { TourStart } from "./Tour";
 import { cartOf, dealerOf, reset, rub, say, typeOf, update, useDemo, useSay, word, type Role } from "@/lib/demo";
 
 const ROLES: [Role, string][] = [["dealer", "Дилер"], ["manager", "Менеджер"], ["guest", "Гость"]];
@@ -26,6 +27,7 @@ export function Top({ find, onLogo }: { find: ReactNode; onLogo?: () => void }) 
       <div className="strip"><div>
         <span>Демо. Смотреть как</span>
         <div role="group" aria-label="Роль">{ROLES.map(([r, name]) => <button type="button" key={r} aria-pressed={d?.role === r} onClick={() => role(r)}>{name}</button>)}</div>
+        <TourStart className="to-tour">Путь на 2 минуты</TourStart>
         <Link className="to-show" href="/show">Показать на ваших товарах</Link>
         <button type="button" className="again" onClick={() => { reset(); say("Демо собрано заново"); go.push("/"); }}>Начать заново</button>
       </div></div>
@@ -48,7 +50,7 @@ export const Offer = () => <div className="offer"><div><b>Покажем пор�
 export function Foot({ show = true, ...dock }: { show?: boolean; onHome?: () => void; onCats?: () => void; cats?: boolean; inner?: boolean }) {
   const t = useSay();
   return <>
-    <footer className="foot"><div>{show && <Offer />}<p>Демо B2B-портала от goodmg на Next.js. Марки, цены, остатки и компании вымышленные, обмен с 1С показан имитацией. <Link href="/sources">Источники фото</Link> <a href="https://goodmg.ru/services/b2b-platform">О разработке порталов</a></p></div></footer>
+    <footer className="foot"><div>{show && <Offer />}<p>Демо B2B-портала от goodmg на Next.js. Марки, цены, остатки и компании вымышленные, обмен с 1С показан имитацией. <TourStart className="link">Путь на 2 минуты</TourStart> <Link href="/sources">Источники фото</Link> <a href="https://goodmg.ru/services/b2b-platform">О разработке порталов</a></p></div></footer>
     <Dock {...dock} />
     <div className="say" role="status" aria-live="polite">{t && <p>{t}</p>}</div>
   </>;

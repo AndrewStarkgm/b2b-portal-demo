@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { approve, canBuy, cartOf, dealerOf, debtOf, dropLines, ME, num, place, rub, say, setQty, STATUS, toggleFav, typeOf, update, useDemo, word } from "@/lib/demo";
 import { calc, type Line } from "@/lib/promo";
+import { AskPrice } from "./Bids";
 import { Find, Foot, Offer, Top } from "./Shell";
 import { shot } from "./Rows";
 import Upload from "./Upload";
@@ -17,6 +18,8 @@ export default function Cart() {
   const address = me.addr.includes(addr) ? addr : me.addr[0], order = done && d.orders.find((o) => o.no === done);
   const on = sel.filter((id) => lines.some((l) => l.id === id)), all = on.length === lines.length && lines.length > 0;
   const rowsOf = (l: Line) => c.rows.filter((r) => r.l.id === l.id);
+
+  const terms = { way, address: way === "Самовывоз" ? "Склад, г. Красноярск, ул. Примерная, 1" : address, comment: comment.trim(), own: own.trim() };
 
   if (order) return (
     <><Top find={<Find />} /><main className="page">
@@ -64,7 +67,7 @@ export default function Cart() {
               })}</ul>
               <div className="gobar"><p>Итого<b>{rub(c.sum)}</b></p><a className="add" href="#order">К оформлению</a></div>
             </section>
-            <form id="order" className="box sum" onSubmit={(e) => { e.preventDefault(); if (!canBuy(d)) return; setDone(place({ way, address: way === "Самовывоз" ? "Склад, г. Красноярск, ул. Примерная, 1" : address, comment: comment.trim(), own: own.trim() })); scrollTo({ top: 0 }); }}>
+            <form id="order" className="box sum" onSubmit={(e) => { e.preventDefault(); if (!canBuy(d)) return; setDone(place(terms)); scrollTo({ top: 0 }); }}>
               <h2>Оформление</h2>
               <label>Покупатель{mgr ? <b>{me.name}</b> : <select value={d.dealer} onChange={(e) => { const id = e.target.value; update(() => ({ dealer: id })); }}>{d.dealers.filter((x) => ME.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</label>
               <fieldset className="two"><legend>Получение</legend>{["Транспортная компания", "Самовывоз"].map((w) => <label key={w}><input type="radio" name="way" checked={way === w} onChange={() => setWay(w)} />{w}</label>)}</fieldset>
@@ -80,6 +83,7 @@ export default function Cart() {
               </dl>
               {over && <p className="mute">Заказ можно отправить, решение примет менеджер.</p>}
               <button className="add">{mgr ? "Оформить за дилера" : over ? "Отправить на согласование" : "Оформить заказ"}</button>
+              {!mgr && <AskPrice sum={c.sum} terms={terms} />}
               <p className="mute">Оплата по счёту, отсрочка {me.days} дн. от даты отгрузки.</p>
             </form>
           </div>}

@@ -20,17 +20,20 @@ export type Order = {
 };
 export type Dealer = { id: string; name: string; inn: string; kpp: string; city: string; type: Price; limit: number; days: number; mail: string; access: "активен" | "не входил" | "нет доступа"; addr: string[]; contact: string };
 export type Request = { id: string; name: string; inn: string; contact: string; phone: string; at: number; state: "new" | "ok" | "no" };
+/** Запрос своей цены: строки корзины с обычной ценой, ответ менеджера — цены по тем же строкам */
+export type Bid = { id: string; dealer: string; at: number; off: number; note: string; lines: OLine[]; state: "new" | "reply" | "used" | "no"; prices?: number[]; text?: string; until?: number; order?: string } & Pick<Order, "way" | "address" | "comment" | "own">;
 export type Person = { name: string; role: string; mail: string; on: boolean };
 export type DB = {
   v: number; born: number; role: Role; dealer: string; view: boolean; last: number;
   dealers: Dealer[]; orders: Order[]; requests: Request[]; people: Record<string, Person[]>;
   carts: Record<string, Line[]>; fav: Line[]; asks: { what: string; at: number }[];
+  bids: Bid[]; tour: number; // путь на 2 минуты: 0 предложить, 1–5 шаг, 6 пройден, −1 закрыт
 };
 export const ME = ["zav", "snab"]; // обе организации одного закупщика
 export const SELLER = { name: "ООО «ИнструментОпт»", inn: "0000000017", kpp: "000001001", addr: "660000, г. Красноярск, ул. Примерная, 1" };
 export const MANAGER = { name: "Ирина Соколова", post: "Ваш менеджер", phone: "+7 000 000-00-17", mail: "sokolova@example.ru" };
 
-const V = 3, KEY = "b2b-demo-v5";
+const V = 4, KEY = "b2b-demo-v5";
 const D = (id: string, name: string, n: number, city: string, type: Price, limit: number, days: number, access: Dealer["access"], contact: string): Dealer =>
   ({ id, name, inn: "00000001" + n, kpp: "000001001", city, type, limit, days, mail: `${id}@example.ru`, access, contact, addr: [`г. ${city}, ул. Складская, ${n - 10}`, `г. ${city}, пр. Примерный, ${n}, магазин`] });
 const DEALERS: Dealer[] = [
@@ -75,11 +78,18 @@ function build(): DB {
   });
   orders.sort((x, y) => x.at - y.at).forEach((o, i) => { o.no = String(3100 + i * 3); if (o.shipAt) o.upd = `УП-${1200 + i}`; });
   orders.reverse();
+  const bid = (id: string, dealer: string, at: number, from: number, off: number, note: string, x: Partial<Bid> = {}): Bid => {
+    const me = DEALERS.find((k) => k.id === dealer)!, t = me.type, lines = pool.filter((p) => p.r > 1500).slice(from, from + 4).map((p) => ({ ...poolLine(p.id, Math.ceil(20 / p.pack) * p.pack), price: p[t], note: "" }));
+    return { id, dealer, at, off, note, lines, state: "new", way: "Транспортная компания", address: me.addr[0], comment: "", own: "", ...x };
+  };
+  const reply = bid("11", "zav", now - DAY, 4, 5, "Берём на новый участок, в следующем месяце повторим.");
+  Object.assign(reply, { state: "reply", prices: reply.lines.map((l) => Math.round(l.price * 0.96)), text: "Пять процентов не получается, четыре дам. Если повторите в январе, вернёмся к разговору.", until: now + 2 * DAY });
   return {
     v: V, born: Date.now(), role: "dealer", dealer: "zav", view: false, last: Date.now(), dealers: DEALERS, orders,
     requests: [{ id: "r1", name: "ООО «Мастер-Двор»", inn: "0000000131", contact: "Алексей Рябов", phone: "+7 000 000-00-31", at: now - DAY, state: "new" }],
     people: Object.fromEntries(DEALERS.map((d) => [d.id, [{ name: d.contact, role: "Закупщик", mail: d.mail, on: true }, { name: "Елена Орлова", role: "Бухгалтер, только документы", mail: `buh-${d.id}@example.ru`, on: true }]])),
-    carts: {}, fav: [], asks: [],
+    carts: {}, fav: [], asks: [], tour: 0,
+    bids: [bid("12", "kvarc", now - 2 * 36e5, 0, 7, "Выиграли поставку на стройку. Если дадите семь процентов, заберём всё сразу."), reply],
   };
 }
 
@@ -144,14 +154,33 @@ export const toggleFav = (ls: Line[], on?: boolean) => update((d) => {
   const has = (l: Line) => d.fav.some((x) => x.id === l.id), add = on ?? !ls.every(has);
   return { fav: add ? [...d.fav, ...ls.filter((l) => !has(l))] : d.fav.filter((x) => !ls.some((l) => l.id === x.id)) };
 });
+const nextNo = (d: DB) => String(Math.max(...d.orders.map((x) => Number(x.no))) + 3);
 export function place(o: Pick<Order, "way" | "address" | "comment" | "own">): string {
-  const d = get(), me = dealerOf(d), { rows, sum } = calc(cartOf(d), me.type), no = String(Math.max(...d.orders.map((x) => Number(x.no))) + 3), mgr = d.role === "manager";
+  const d = get(), me = dealerOf(d), { rows, sum } = calc(cartOf(d), me.type), no = nextNo(d), mgr = d.role === "manager";
   const order: Order = {
     ...o, no, dealer: me.id, at: Date.now(), src: mgr ? "менеджер" : "сайт", status: mgr ? "ok" : "check", sum, over: debtOf(d) + sum > me.limit,
     lines: rows.map(({ l, q, price, note }) => ({ ...l, q, price, note })),
   };
   update((x) => ({ orders: [order, ...x.orders], carts: { ...x.carts, [cartKey(x)]: [] } }));
   return no;
+}
+/* своя цена */
+export const bidSum = (ls: OLine[], prices?: number[]) => ls.reduce((s, l, i) => s + l.q * (prices?.[i] ?? l.price), 0);
+export function askBid(off: number, note: string, o: Pick<Order, "way" | "address" | "comment" | "own">): string {
+  const d = get(), me = dealerOf(d), id = String(Math.max(...d.bids.map((x) => Number(x.id))) + 1);
+  const b: Bid = { ...o, id, dealer: me.id, at: Date.now(), off, note, state: "new", lines: calc(cartOf(d), me.type).rows.map(({ l, q, price, note: n }) => ({ ...l, q, price, note: n })) };
+  update((x) => ({ bids: [b, ...x.bids], carts: { ...x.carts, [cartKey(x)]: [] } }));
+  return id;
+}
+export const answer = (id: string, prices: number[] | null, text: string) => update((d) => ({ bids: d.bids.map((b) => (b.id !== id ? b : prices ? { ...b, state: "reply" as const, prices, text, until: Date.now() + 3 * DAY } : { ...b, state: "no" as const, text })) }));
+/** Цена уже согласована, поэтому счёт сразу; сверх лимита решает менеджер */
+export function takeBid(id: string): Order | null {
+  const d = get(), b = d.bids.find((x) => x.id === id);
+  if (!b?.prices || b.state !== "reply" || !canBuy(d)) return null;
+  const me = dealerOf(d, b.dealer), sum = bidSum(b.lines, b.prices), over = debtOf(d, me.id) + sum > me.limit, no = nextNo(d);
+  const order: Order = { no, dealer: me.id, at: Date.now(), src: "сайт", status: over ? "check" : "ok", sum, over, way: b.way, address: b.address, comment: b.comment, own: b.own, lines: b.lines.map((l, i) => ({ ...l, price: b.prices![i], note: l.note || (b.prices![i] < l.price ? `Цена по запросу № ${id}` : "") })) };
+  update((x) => ({ orders: [order, ...x.orders], bids: x.bids.map((y) => (y.id === id ? { ...y, state: "used" as const, order: no } : y)) }));
+  return order;
 }
 export const patch = (no: string, f: (o: Order, d: DB) => Partial<Order>) => update((d) => ({ orders: d.orders.map((o) => (o.no === no ? { ...o, ...f(o, d) } : o)) }));
 export const approve = (no: string) => patch(no, () => ({ status: "ok" }));

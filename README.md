@@ -10,12 +10,14 @@
 
 | Возможность | Где в демо |
 |---|---|
+| Путь на 2 минуты: пять шагов от поиска до счёта | кнопка в верхней плашке, на телефоне внизу страницы |
 | Поиск с опечатками, чужой раскладкой и недописанным артикулом | строка поиска |
 | Фильтры со счётчиками по разделу, марке, размеру, цене и наличию | [каталог](https://goodmg.ru/demo/b2b) |
 | Две оптовые цены по договору и розница рядом, выгода в процентах | каталог, переключатель организации |
 | Остатки по трём складам и срок отгрузки | каталог, выбор склада |
 | Выбор нескольких товаров галочками, промежуток с Shift | каталог |
 | Заказ списком или файлом Excel, Word, CSV | [корзина](https://goodmg.ru/demo/b2b/cart) |
+| Запрос своей цены: дилер просит скидку, менеджер отвечает ценой, из ответа сразу получается заказ | корзина от 30 000 ₽, раздел «Запросы цены» |
 | Скидка от объёма, подарок, наборы | [акции](https://goodmg.ru/demo/b2b/promo) |
 | Кредитный лимит, отсрочка, взаиморасчёты, акт сверки, счёт, УПД | [кабинет](https://goodmg.ru/demo/b2b/lk) |
 | История заказов, повтор заказа, подсказка «Пора дозаказать» | кабинет |
@@ -78,4 +80,4 @@ docker compose up --build
 
 ## In English
 
-Live demo of a B2B wholesale portal (dealer portal) built with Next.js 16, React 19 and Manticore Search: contract prices, stock by warehouse, bulk ordering from Excel, credit limit, invoices, reconciliation statements, and dealer, manager and guest roles. Companies, prices, stock and brands are fictional; the 1C ERP exchange is simulated. The interface is in Russian. Made by [Morning (goodmg.ru)](https://goodmg.ru), an e-commerce agency in Russia. Try it at https://goodmg.ru/demo/b2b.
+Live demo of a B2B wholesale portal (dealer portal) built with Next.js 16, React 19 and Manticore Search: contract prices, stock by warehouse, bulk ordering from Excel, quote requests, credit limit, invoices, reconciliation statements, and dealer, manager and guest roles. Companies, prices, stock and brands are fictional; the 1C ERP exchange is simulated. The interface is in Russian. Made by [Morning (goodmg.ru)](https://goodmg.ru), an e-commerce agency in Russia. Try it at https://goodmg.ru/demo/b2b.

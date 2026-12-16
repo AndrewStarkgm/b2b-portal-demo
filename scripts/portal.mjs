@@ -13,6 +13,17 @@ const role = async (r) => { await p.locator(".strip [role=group] button", { hasT
 const tot = async (t) => n(await p.locator(".tots div", { hasText: t }).first().locator("dd").innerText());
 const cartN = () => p.locator(".clist li").count();
 
+// 0. путь на 2 минуты: пять раз «Дальше» от приглашения до счёта; сам нажал нужную кнопку — шаг тоже засчитан
+const tour = p.locator("aside.tour"), next = async () => { const b = tour.getByText("Дальше", { exact: true }); await b.waitFor(); await b.click(); };
+const at = (n) => tour.getByText(`Шаг ${n} из 5`).waitFor();
+await go("/"); await tour.getByText("Начать").click(); await at(1); await p.locator("[data-tour]").waitFor(); await shot("tour-1");
+await p.locator("[data-tour]").click(); await at(2); await p.waitForSelector(".up tbody tr"); assert.match(await txt(".sumline"), /Нашли 6 из 7/); await shot("tour-2");
+await next(); await at(3); await shot("tour-3"); await next(); await at(4); await shot("tour-4"); await next(); await at(5); await next();
+await p.waitForURL(/doc\/schet/); assert.match(await txt(".doc h1"), /Счёт на оплату/); await tour.getByText("Готово").waitFor(); await shot("tour-5"); ok("путь на 2 минуты: от поиска до счёта");
+await go("/"); await p.locator(".to-tour").click(); await at(1); await go("/lk"); await tour.getByText("Вернуться к шагу").click(); await p.waitForURL(/\?q=/); await at(1);
+await tour.getByText("Закончить").click(); assert.equal(await tour.count(), 0); ok("с пути можно уйти, вернуться и закончить его");
+await go("/lk"); await p.getByText("Начать заново").click(); await p.waitForTimeout(600); await tour.getByText("Посмотрю сам").click();
+
 // 1. галочки
 await go("/?cat=1");
 for (const u of ["/", "/?cat=1", "/?cat=7", "/?cat=9", "/promo", "/lk"]) { await go(u); assert.doesNotMatch(await p.locator("body").innerText(), /amazon|solimo|denali|\bumi\b|eono/i, "настоящая марка на " + u); }
@@ -90,10 +101,29 @@ await role("Гость"); await go("/"); await p.waitForTimeout(500); assert.equ
 await go("/lk"); await p.locator(".sum .add").click(); await p.waitForTimeout(200); await role("Менеджер"); await go("/lk/requests"); await p.getByText("Открыть опт").first().click(); await go("/lk/dealers"); assert.ok(await p.getByText("Инструмент у дома").count()); ok("гость подал заявку, менеджер открыл опт");
 await p.getByText("Начать заново").click(); await p.waitForTimeout(600); await go("/cart"); assert.equal(await cartN(), 0); ok("сброс");
 
+// 6а. своя цена: просьба из корзины → цена менеджера → заказ в одно нажатие
+await go("/cart"); await p.getByText("Показать на примере").click(); await p.waitForSelector(".up tbody tr"); await p.locator(".up .add").click(); await p.waitForTimeout(300);
+assert.ok(await p.getByText("Свою цену можно запросить").count() || await p.getByText("Запросить свою цену").count());
+await p.locator(".clist .qty input").first().fill("200"); await p.locator(".clist .qty input").first().press("Enter"); await p.waitForTimeout(300);
+const full = n(await txt(".sum .big dd")); assert.ok(full >= 30000, `сумма ${full}`);
+await p.getByText("Запросить свою цену").click(); await p.locator(".bidask").getByText("7%").click(); await p.getByLabel("Почему просите скидку").fill("Берём на объект"); await shot("bid-ask", true); await p.getByText("Отправить запрос").click();
+await p.waitForURL(/lk\/bids\/13/); await p.getByText("Ответить за менеджера").click(); await p.getByText("Отправить цену").waitFor(); await shot("bid-reply", true);
+await p.locator(".tabs.flat").getByText("5%").click(); await p.getByText("Отправить цену").click(); await p.getByText("Посмотреть глазами дилера").click(); await p.waitForTimeout(300);
+const deal = n(await txt(".bidgo p b")); assert.ok(deal < full && deal > full * 0.94, `${full} → ${deal}`); await shot("bid-deal", true);
+await go("/lk"); assert.ok(await p.getByText("Менеджер ответил ценой").count()); await go("/lk/bids/13"); await p.getByText("Заказать по этой цене").click(); await p.waitForURL(/lk\/orders\//);
+assert.equal(n((await txt(".head .tot")).split(", ")[1]), deal); assert.match(await txt(".lkb"), /Счёт на оплату/); assert.match(await txt(".goods"), /Цена по запросу № 13/); await shot("bid-order", true);
+await go("/cart"); assert.equal(await cartN(), 0); await go("/lk/bids/13"); assert.equal(await p.getByText("Заказать по этой цене").count(), 0); ok("своя цена: просьба, ответ менеджера, заказ и счёт на ту же сумму");
+
 // 7. телефон: лишней ширины нет
 const m = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), q = await m.newPage();
 q.on("pageerror", (e) => bad.push(String(e)));
-for (const u of ["/", "/?cat=1", "/promo", "/lk", "/lk/orders", "/lk/money", "/lk/bought", "/lk/company", "/lk/orders/3256", "/lk/fav", "/cart"]) {
+await q.goto(U + "/"); await q.locator(".tour").getByText("Начать").click();
+for (let i = 1; i < 6; i++) { await q.getByText(`Шаг ${i} из 5`).waitFor(); await q.locator("[data-tour]").waitFor(); await q.waitForTimeout(500);
+  const [a, b] = await q.evaluate(() => [document.querySelector("[data-tour]").getBoundingClientRect().bottom, document.querySelector(".tour").getBoundingClientRect().top]); await q.screenshot({ path: `shots/m-tour-${i}.png` });
+  assert.ok(a <= b, `шаг ${i}: подсказка закрывает кнопку, ${a} > ${b}`); assert.ok(await q.evaluate(() => document.documentElement.scrollWidth) <= 390); await q.locator(".tour").getByText("Дальше", { exact: true }).click(); }
+await q.waitForURL(/doc\/schet/); ok("телефон: путь пройден, подсказка не закрывает кнопки");
+await q.goto(U + "/lk"); await q.evaluate(() => localStorage.clear()); await q.goto(U + "/"); await q.locator(".tour").getByText("Посмотрю сам").click();
+for (const u of ["/", "/?cat=1", "/promo", "/lk/bids", "/lk/bids/11", "/lk", "/lk/orders", "/lk/money", "/lk/bought", "/lk/company", "/lk/orders/3256", "/lk/fav", "/cart"]) {
   await q.goto(U + u); await q.waitForTimeout(700);
   if (u === "/?cat=1") { await q.locator(".rows .ck input").nth(0).check(); await q.locator(".rows .ck input").nth(1).check(); await q.waitForTimeout(150); await q.screenshot({ path: "shots/m-select.png" }); await q.locator(".bulk .add").click(); await q.waitForTimeout(200); }
   const w = await q.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(w[0] <= 390, `${u}: ширина ${w}`);

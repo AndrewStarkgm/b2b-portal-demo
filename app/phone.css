@@ -180,7 +180,7 @@
 
   /* кабинет */
   main.lk,main.page{padding-block:16px 32px}
-  main.lk{gap:0}
+  main.lk{gap:0;align-content:start}
   main.lk:not(.in)>.lkb{display:contents}
   main.lk:not(.in)>.lkb>*{order:2;min-width:0}
   main.lk:not(.in)>.lkb>:is(h1,.purse,.tots){order:0}
@@ -237,6 +237,7 @@
   .goods td:last-child{font-weight:600}
   .pickt tr{display:grid;grid-template-columns:22px repeat(3,auto);justify-content:space-between;gap:8px 12px}
   .pickt td:first-child{grid-row:1/3;align-self:start}
+  .up .pickt td:first-child{grid-row:1/4}
   .pickt td:nth-child(2),.up .pickt td:nth-child(3){grid-column:2/-1}
   .pickt td.n:not(:first-child){margin:0}
   .pickt input[type=checkbox]{width:20px;height:20px}

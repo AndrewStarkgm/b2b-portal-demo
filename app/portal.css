@@ -268,3 +268,42 @@ main.show{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:3
   .sh-t ol{margin:18px 0;gap:14px}
   .sh-f{padding:18px}
 }
+
+/* запрос своей цены */
+.bidask{display:grid;gap:10px;border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.bidask .tabs,.bidask .line,.tabs.flat{margin:0;padding:0}
+.bidgo{display:grid;gap:10px;margin:16px 0;max-width:640px}
+.bidgo p>b{display:block;font-size:24px;line-height:1.25;letter-spacing:-.01em}
+.bidgo p>.mute{display:block}
+.bidgo .line{margin:4px 0 0}
+.quote{margin:12px 0;max-width:640px}
+.quote>span{display:block}
+.tb input.q{max-width:100px}
+
+/* путь на 2 минуты */
+.to-tour{margin-left:auto;font-weight:600;background:var(--mark);color:var(--ink);padding:4px 12px;border-radius:var(--r)}
+.to-tour+.to-show{margin-left:8px}
+aside.tour{position:fixed;right:24px;left:auto;top:auto;bottom:24px;z-index:40;width:340px;max-height:none;overflow:visible;display:block;background:#fff;border:1px solid var(--line);border-top:4px solid var(--buy);border-radius:10px;padding:16px 18px;box-shadow:0 10px 36px rgb(30 35 40/.22);font-size:14px}
+.tour b{display:block;font-size:17px;line-height:1.25}
+.tour p{margin:6px 0 0}
+.tour small{color:var(--mute);font-size:13px}
+.tour>i{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0 10px}
+.tour u{height:4px;border-radius:2px;background:var(--line)}
+.tour u.on{background:var(--buy)}
+.tour .line{margin:14px 0 0}
+[data-tour]{outline:3px solid var(--ink)!important;outline-offset:3px;box-shadow:0 0 0 8px var(--mark)!important}
+.rows [data-tour]{outline-offset:-1px;box-shadow:none!important}
+body:has(.doc) aside.tour{width:270px}
+body:has(.bulk) .tour{bottom:84px}
+@media print{.tour{display:none!important}}
+@media (max-width:820px){
+  .to-tour{display:none}
+  aside.tour,body:has(.doc) aside.tour{left:8px;right:8px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom));padding:12px 14px}
+  .tour b{font-size:16px}
+  .tour p{font-size:13.5px;line-height:1.35}
+  .tour .line{margin-top:10px}
+  body:has(.tour) .say{bottom:auto;top:84px}
+  body:has(.tour) .foot{padding-bottom:210px}
+  body:has(.bulk) .tour{display:none}
+  .strip>div:has(.to-tour){justify-content:space-between}
+}

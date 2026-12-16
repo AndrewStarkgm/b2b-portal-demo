@@ -1,14 +1,16 @@
 "use client";
 // Заказ списком: вставить текст или загрузить файл → сверка с каталогом → в корзину.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addLines, dealerOf, fit, num, rub, say, toLine, typeOf, useDemo, word } from "@/lib/demo";
 import { parseAll, type Ask } from "@/lib/parse";
-import { readTables, textRows } from "@/lib/xlsx";
+import { readTables, textRows, writeXlsx } from "@/lib/xlsx";
 import type { Item } from "@/lib/state";
 import { priceOf, shot } from "./Rows";
 
 type Hit = { ask: Ask; p: Item | null; on: boolean; q: number };
-const SAMPLE = "TK-101430\t12\nTK-100463\t20\nперчатки нитриловые размер XL — 30 шт\nключ разводной 305 мм - 4 шт\nмешки для мусора 75 шт — 10 шт\nбатарейка AA 48 шт — 6 шт\nдомкрат гидравлический 3 т — 1 шт";
+const SAMPLE = "TK-101430\t12\nTK-100463\t20\nперчатки нитриловые размер XL — 30 шт\nключ разводной 305 мм - 4 шт\nмешки для мусора 75 шт — 10 шт\nбатарейка AAA 20 шт — 6 шт\nдомкрат гидравлический 3 т — 1 шт";
+/** та же заявка настоящим файлом Excel: собираем и читаем его тем же кодом, что и файл посетителя */
+const sampleFile = () => new File([writeXlsx([{ name: "Заявка", cols: [50, 14], rows: [["Наименование", "Количество"], ...SAMPLE.split("\n").map((l) => { const m = l.match(/^(.*?)(?:\t|\s[—-]\s)(\d+)/)!; return [m[1], Number(m[2])]; })] }]) as BlobPart], "zayavka.xlsx");
 export default function Upload({ open }: { open: boolean }) {
   const d = useDemo(), t = typeOf(d), [text, setText] = useState(""), [hits, setHits] = useState<Hit[] | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -31,6 +33,9 @@ export default function Upload({ open }: { open: boolean }) {
     if (f.size > 5e6) return setErr("Файл больше 5 МБ.");
     try { await run(readTables(new Uint8Array(await f.arrayBuffer()), f.name)); } catch (e) { setErr((e as Error).message === "old" ? "Старый формат .xls или .doc. Сохраните файл как .xlsx или .docx." : "Не удалось прочитать файл. Подойдут .xlsx, .docx и .csv."); }
   }
+  // путь на 2 минуты, шаг 2: файл загружается сам
+  const tour = d?.tour === 2, first = useRef(false);
+  useEffect(() => { if (tour && !first.current) { first.current = true; take(sampleFile()); } if (!tour) first.current = false; });
   const good = hits?.filter((h) => h.p && h.on) ?? [], miss = hits?.filter((h) => !h.p) ?? [];
   const set = (i: number, x: Partial<Hit>) => setHits((h) => h!.map((y, k) => (k === i ? { ...y, ...x } : y)));
   return (

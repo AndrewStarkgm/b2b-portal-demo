@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { approve, day, DAY, dealerOf, debtOf, lateOf, num, patch, rub, say, ship, update, type DB, type Dealer, type Order, type Request } from "@/lib/demo";
+import { BidRows } from "./Bids";
 import { OrderRows, Tot } from "./Lk";
 
 export function StaffBar({ o, d }: { o: Order; d: DB }) {
@@ -16,10 +17,12 @@ export function StaffBar({ o, d }: { o: Order; d: DB }) {
 }
 export function Board({ d }: { d: DB }) {
   const wait = d.orders.filter((o) => o.status === "check"), month = d.orders.filter((o) => o.at > Date.now() - 30 * DAY && o.status !== "no");
+  const bids = d.bids.filter((b) => b.state === "new");
   const late = d.dealers.map((x) => ({ x, late: lateOf(d, x.id) })).filter((x) => x.late).sort((a, b) => b.late - a.late);
   return <><h1>Обзор</h1>
     <Tot items={[["Ждут согласования", wait.length, wait.length ? "bad" : ""], [`Заказы за 30 дней: ${month.length}`, rub(month.reduce((s, o) => s + o.sum, 0))], ["Долг дилеров", rub(d.dealers.reduce((s, x) => s + debtOf(d, x.id), 0))], ["Просрочено", rub(late.reduce((s, x) => s + x.late, 0))]]} />
     <h2>Согласовать</h2>{wait.length ? <OrderRows list={wait} d={d} /> : <p className="box">Всё согласовано.</p>}
+    {bids.length > 0 && <><h2>Просят свою цену</h2><BidRows list={bids} d={d} /></>}
     {late.length > 0 && <><h2>Просрочка</h2><div className="scroll"><table className="tb"><tbody>{late.map(({ x, late: n }) => <tr key={x.id}><td>{x.name}<small>{x.city}, {x.contact}</small></td><td className="n"><b className="warn">{rub(n)}</b></td></tr>)}</tbody></table></div></>}
   </>;
 }
