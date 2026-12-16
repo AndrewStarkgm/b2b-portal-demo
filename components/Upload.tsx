@@ -1,10 +1,11 @@
 "use client";
 // Заказ списком: вставить текст или загрузить файл → сверка с каталогом → в корзину.
 import { useEffect, useRef, useState } from "react";
-import { addLines, dealerOf, fit, num, rub, say, toLine, typeOf, useDemo, word } from "@/lib/demo";
+import { addLines, fit, num, rub, say, toLine, typeOf, useDemo, word, write } from "@/lib/demo";
 import { parseAll, type Ask } from "@/lib/parse";
 import { readTables, textRows, writeXlsx } from "@/lib/xlsx";
 import type { Item } from "@/lib/state";
+import { lostText } from "./Chat";
 import { priceOf, shot } from "./Rows";
 
 type Hit = { ask: Ask; p: Item | null; on: boolean; q: number };
@@ -66,7 +67,7 @@ export default function Upload({ open }: { open: boolean }) {
         <div className="line">
           <button type="button" className="add" disabled={!good.length} onClick={() => { if (addLines(good.map((h) => toLine(h.p!, h.q)))) { setHits(null); setText(""); } }}>Добавить в корзину: {good.length}</button>
           <button type="button" className="link" onClick={() => setHits(null)}>Отменить</button>
-          {miss.length > 0 && d && <button type="button" className="link" onClick={() => { navigator.clipboard?.writeText(miss.map((h) => `${h.ask.sku ?? h.ask.name} ${h.ask.q}`).join("\n")).then(() => say(`Скопировано. Отправьте менеджеру: ${dealerOf(d).name}`), () => say("Браузер не дал скопировать")); }}>Скопировать ненайденное</button>}
+          {miss.length > 0 && d?.role === "dealer" && <button type="button" className="link" onClick={() => { write(d.dealer, lostText(miss.map((h) => ({ name: h.ask.sku ?? h.ask.name ?? "", q: h.ask.q })))); say("Отправлено менеджеру, ответ придёт в чат"); }}>Спросить менеджера о ненайденном</button>}
         </div>
       </>}
     </details>

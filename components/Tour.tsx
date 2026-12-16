@@ -11,7 +11,7 @@ const STEPS: Step[] = [
   { name: "Найдите товар", text: "Мы уже набрали «ключ разводной». Цена сразу ваша, оптовая, рядом видно остатки. «Дальше» положит первый товар в корзину.", url: FIND, at: "/", hit: ".rows .add:not(:disabled)" },
   { name: "Загрузите заявку из Excel", text: "Мы взяли файл закупщика на семь строк: где-то артикул, где-то просто название. Портал нашёл товары сам и показал, чего нет.", url: "/cart#list", at: "/cart", hit: ".up .add:not(:disabled)", wait: "Читаем файл…" },
   { name: "Оформите заказ", text: "Акции посчитались сами. В итоге видно скидку и сколько останется по лимиту.", url: "/cart", at: "/cart", hit: "#order button.add" },
-  { name: "Согласуйте за менеджера", text: "Заказ ушёл поставщику. Обычно решает его менеджер, здесь сыграйте за него.", url: "/cart", at: "/cart", hit: ".thanks button.btn" },
+  { name: "Согласуйте за менеджера", text: "Заказ ушёл поставщику. Обычно решает его менеджер, здесь сыграйте за него.", url: "/cart", at: "/cart", hit: ".thanks button.btn:not(.ghost)" },
   { name: "Откройте счёт", text: "Менеджер согласовал, счёт готов. Его можно распечатать или сохранить в PDF.", url: "/cart", at: "/cart", hit: ".thanks a.btn[href*=schet]" },
 ];
 const move = (tour: number) => update(() => ({ tour }));
@@ -24,7 +24,7 @@ export function TourStart({ className, children }: { className?: string; childre
 function useStart() {
   const go = useRouter(), at = usePathname();
   return () => {
-    update(() => ({ tour: 1, role: "dealer", dealer: "zav", view: false }));
+    update(() => ({ tour: 1, role: "dealer", dealer: "zav", view: false, chief: false }));
     if (at === "/") { history.pushState(null, "", "/demo/b2b" + FIND); dispatchEvent(new PopStateEvent("popstate")); } else go.push(FIND); // каталог уже открыт: он слушает popstate
     scrollTo({ top: 0 });
   };
@@ -71,7 +71,7 @@ export default function Tour() {
     if (el) return el.click();
     // посетитель ушёл с нужного экрана: продолжаем с того места, где он остался
     const last = ordersOf(d)[0];
-    if (n === 4) { if (last.status === "check") approve(last.no); move(5); return; }
+    if (n === 4) { if (last.status === "check" || last.status === "boss") approve(last.no); move(5); return; }
     if (n === 5) { move(6); go.push(`/lk/doc/schet/${last.no}`); return; }
     if (n === 1) return start();
     go.push(step.url);
@@ -80,5 +80,5 @@ export default function Tour() {
   return <aside className="tour" aria-label="Путь на 2 минуты">
     <small>Шаг {n} из {STEPS.length}</small><i aria-hidden="true">{STEPS.map((s, i) => <u key={s.name} className={i < n ? "on" : ""} />)}</i>
     <div aria-live="polite"><b>{step.name}</b><p>{step.text}</p></div>
-    <div className="line"><button type="button" className="btn" disabled={here && !ready} onClick={next}>{lost ? "Вернуться к шагу" : here && !ready ? step.wait ?? "Секунду…" : "Дальше"}</button><button type="button" className="link" onClick={() => move(-1)}>Закончить</button></div></aside>;
+    <div className="line"><button type="button" className="btn" disabled={here && !ready && n < 4} onClick={next}>{lost ? "Вернуться к шагу" : here && !ready && n < 4 ? step.wait ?? "Секунду…" : "Дальше"}</button><button type="button" className="link" onClick={() => move(-1)}>Закончить</button></div></aside>;
 }

@@ -114,6 +114,32 @@ await go("/lk"); assert.ok(await p.getByText("Менеджер ответил ц
 assert.equal(n((await txt(".head .tot")).split(", ")[1]), deal); assert.match(await txt(".lkb"), /Счёт на оплату/); assert.match(await txt(".goods"), /Цена по запросу № 13/); await shot("bid-order", true);
 await go("/cart"); assert.equal(await cartN(), 0); await go("/lk/bids/13"); assert.equal(await p.getByText("Заказать по этой цене").count(), 0); ok("своя цена: просьба, ответ менеджера, заказ и счёт на ту же сумму");
 
+// 6б. заказ выше лимита закупщика: руководитель → менеджер → счёт
+await go("/"); await p.getByText("Начать заново").click(); await p.waitForTimeout(600); await tour.getByText("Посмотрю сам").click();
+await role("Менеджер"); await go("/lk/orders"); const seen = await p.locator(".lkb").innerText(); assert.doesNotMatch(seen, /руководител/i); await role("Дилер");
+const fill = async (q) => { await go("/lk"); await go("/cart#list"); await p.locator(".up textarea").fill(`TK-101430 ${q}`); await p.getByText("Найти в каталоге").click(); await p.waitForSelector(".up tbody tr"); await p.locator(".up .add").click(); await p.waitForTimeout(300); };
+await fill(400); assert.match(await txt(".sum .add"), /Отправить руководителю/); await shot("boss-cart", true); await p.locator(".sum .add").click(); await p.waitForTimeout(300);
+const bn = (await txt("h1")).match(/№ (\d+)/)[1]; assert.match(await txt("h1"), /ждёт руководителя/);
+await role("Менеджер"); await go(`/lk/orders/${bn}`); assert.match(await txt("h1"), /не найден/); await go(`/lk/doc/schet/${bn}`); assert.match(await txt("main"), /ещё не готов/); await go("/lk"); await role("Дилер");
+await go(`/lk/orders/${bn}`); await shot("boss-wait", true); await p.getByText("Ответить за руководителя").click(); await p.waitForTimeout(300); assert.ok(await p.locator(".spy").count()); await shot("boss-head", true);
+await go("/lk"); assert.ok(await p.getByText("Ждут вашего подтверждения").count()); await shot("boss-home", true);
+await go(`/lk/orders/${bn}`); await p.getByRole("button", { name: "Подтвердить заказ" }).click(); await p.waitForTimeout(300); assert.match(await txt(".steps .now"), /На согласовании/); assert.match(await txt(".lkb"), /Подтвердил руководитель: Марина Белова/);
+await role("Менеджер"); await go(`/lk/orders/${bn}`); await p.getByText("Согласовать и открыть счёт").click(); await role("Дилер"); await go(`/lk/doc/schet/${bn}`); assert.match(await txt(".doc h1"), /Счёт/); ok("выше лимита закупщика: руководитель, потом менеджер, потом счёт");
+await go("/lk/company"); assert.equal(await p.locator("input.max").count(), 0); await p.getByText("Войти как руководитель").click(); await p.locator("input.max").first().fill("20000"); await p.locator("input.max").first().press("Enter"); await p.waitForTimeout(200); await shot("boss-company", true);
+await p.getByText("Вернуться к закупщику").click(); await fill(40); await p.locator(".sum .add").click(); await p.getByText("Ответить за руководителя").click(); await p.getByText("Вернуть закупщику").click(); await p.getByLabel("Почему возвращаете").fill("Хватит двадцати"); await p.getByText("Вернуть закупщику").click(); await p.waitForTimeout(300);
+assert.match(await txt(".thanks"), /Хватит двадцати/); ok("лимит меняет только руководитель, заказ можно вернуть с причиной");
+await fill(40); assert.match(await txt(".sum .add"), /Оформить заказ/); ok("руководитель заказывает без подтверждения");
+
+// 6в. менеджер и чат: ответ по заказу, ненайденное из заявки, ответ за менеджера
+await go("/"); await p.getByText("Начать заново").click(); await p.waitForTimeout(600); await tour.getByText("Посмотрю сам").click();
+await go("/lk"); assert.match(await txt(".mgr .btn"), /Новых сообщений: 1/); await p.locator(".mgr .btn").click(); await p.waitForSelector(".msgs"); await p.waitForTimeout(400); assert.equal(await p.locator(".menu a", { hasText: "Мой менеджер" }).locator("i").count(), 0); await shot("chat", true);
+await go("/lk/orders"); await p.locator(".orders tr", { hasText: "накладная" }).first().locator("a").first().click(); await p.getByText("Спросить менеджера об этом заказе").click(); await p.waitForSelector(".msgs"); await p.getByText("Когда отгрузка?").click();
+await p.getByText("печатает").waitFor(); await p.waitForTimeout(1800); assert.match(await p.locator(".msg").last().innerText(), /отправили .*накладная \d+/s);
+await go("/cart#list"); await p.getByText("Показать на примере").click(); await p.getByText("Спросить менеджера о ненайденном").click(); await p.waitForTimeout(1700); await go("/lk/chat"); assert.match(await txt(".msgs"), /домкрат гидравлический 3 т, 1 шт\./);
+await p.getByLabel("Сообщение").fill("Успеете до пятницы?"); await p.getByRole("button", { name: "Отправить", exact: true }).click(); await p.getByText("ответить самому за менеджера").click(); await p.waitForTimeout(1800); await go("/lk/chat"); await shot("chat-list", true);
+await p.locator(".talks a", { hasText: "Мастерская" }).click(); await p.waitForSelector(".msgs"); assert.match(await p.locator(".msg").last().innerText(), /Успеете до пятницы/); await p.getByText("Отгрузим завтра, накладную пришлю сюда.").click(); await shot("chat-staff", true);
+await p.getByText("Посмотреть глазами дилера").click(); await p.waitForTimeout(400); await go("/lk/chat"); assert.match(await p.locator(".msg").last().innerText(), /Отгрузим завтра/); ok("чат: ответ по заказу, ненайденное менеджеру, ответ за менеджера");
+
 // 7. телефон: лишней ширины нет
 const m = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), q = await m.newPage();
 q.on("pageerror", (e) => bad.push(String(e)));
@@ -123,7 +149,7 @@ for (let i = 1; i < 6; i++) { await q.getByText(`Шаг ${i} из 5`).waitFor();
   assert.ok(a <= b, `шаг ${i}: подсказка закрывает кнопку, ${a} > ${b}`); assert.ok(await q.evaluate(() => document.documentElement.scrollWidth) <= 390); await q.locator(".tour").getByText("Дальше", { exact: true }).click(); }
 await q.waitForURL(/doc\/schet/); ok("телефон: путь пройден, подсказка не закрывает кнопки");
 await q.goto(U + "/lk"); await q.evaluate(() => localStorage.clear()); await q.goto(U + "/"); await q.locator(".tour").getByText("Посмотрю сам").click();
-for (const u of ["/", "/?cat=1", "/promo", "/lk/bids", "/lk/bids/11", "/lk", "/lk/orders", "/lk/money", "/lk/bought", "/lk/company", "/lk/orders/3256", "/lk/fav", "/cart"]) {
+for (const u of ["/", "/?cat=1", "/promo", "/lk/bids", "/lk/bids/11", "/lk/chat", "/lk", "/lk/orders", "/lk/money", "/lk/bought", "/lk/company", "/lk/orders/3256", "/lk/fav", "/cart"]) {
   await q.goto(U + u); await q.waitForTimeout(700);
   if (u === "/?cat=1") { await q.locator(".rows .ck input").nth(0).check(); await q.locator(".rows .ck input").nth(1).check(); await q.waitForTimeout(150); await q.screenshot({ path: "shots/m-select.png" }); await q.locator(".bulk .add").click(); await q.waitForTimeout(200); }
   const w = await q.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(w[0] <= 390, `${u}: ширина ${w}`);

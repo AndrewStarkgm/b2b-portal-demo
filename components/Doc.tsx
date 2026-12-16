@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { day, DAY, dealerOf, num, ordersOf, SELLER, type DB } from "@/lib/demo";
+import { day, DAY, dealerOf, num, ordersOf, SELLER, sent, type DB } from "@/lib/demo";
 const r2 = (n: number) => n.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const vat = (s: number) => Math.round((s * 22 * 100) / 122) / 100;
 export default function Doc({ d, type, id }: { d: DB; type: string; id: string }) {
-  const o = type === "akt" ? undefined : d.orders.find((x) => x.no === id && (d.role === "manager" || x.dealer === d.dealer)), me = dealerOf(d, o?.dealer);
+  const o = type === "akt" ? undefined : d.orders.find((x) => x.no === id && (d.role === "manager" ? sent(x) : x.dealer === d.dealer && (!d.view || sent(x)))), me = dealerOf(d, o?.dealer);
   const side = <p><b>Поставщик:</b> {SELLER.name}, ИНН {SELLER.inn}, КПП {SELLER.kpp}, {SELLER.addr}<br /><b>Покупатель:</b> {me.name}, ИНН {me.inn}, КПП {me.kpp}, {me.addr[0]}</p>;
   let title = "", body: ReactNode = null;
   if (type === "akt") {
@@ -19,7 +19,7 @@ export default function Doc({ d, type, id }: { d: DB; type: string; id: string }
       {ops.map((x, i) => <tr key={i}><td>{day(x.at)}</td><td>{x.t}</td><td className="n">{x.a ? r2(x.a) : ""}</td><td className="n">{x.b ? r2(x.b) : ""}</td></tr>)}
       <tr><td /><td>Обороты за период</td><td className="n">{r2(A)}</td><td className="n">{r2(B)}</td></tr>
       <tr><td /><td><b>Долг покупателя на {day(Date.now())}</b></td><td className="n"><b>{r2(open + A - B)}</b></td><td /></tr></tbody></table></>;
-  } else if (o && ((type === "schet" && o.status !== "check" && o.status !== "no") || (type === "upd" && o.upd))) {
+  } else if (o && ((type === "schet" && o.status !== "boss" && o.status !== "check" && o.status !== "no") || (type === "upd" && o.upd))) {
     const upd = type === "upd";
     title = upd ? `Универсальный передаточный документ № ${o.upd} от ${day(o.shipAt!)}` : `Счёт на оплату № ${o.no} от ${day(o.at)}`;
     body = <>{side}<p>Основание: заказ № {o.no} от {day(o.at)}{o.own && `, номер покупателя ${o.own}`}</p>

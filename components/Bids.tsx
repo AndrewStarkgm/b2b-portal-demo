@@ -74,14 +74,14 @@ function Reply({ b }: { b: Bid }) {
 function Read({ d, b }: { d: DB; b: Bid }) {
   const go = useRouter(), staff = d.role === "manager", mine = ME.includes(b.dealer), full = was(b), sum = total(b);
   // одного посетителя хватает на обе роли: переключаем, не теряя запрос
-  const as = (role: "dealer" | "manager") => { update(() => ({ role, dealer: b.dealer, view: role === "dealer" && !mine })); scrollTo({ top: 0 }); say(role === "manager" ? "Теперь вы менеджер поставщика" : "Теперь вы дилер"); };
+  const as = (role: "dealer" | "manager") => { update(() => ({ role, dealer: b.dealer, chief: false, view: role === "dealer" && !mine })); scrollTo({ top: 0 }); say(role === "manager" ? "Теперь вы менеджер поставщика" : "Теперь вы дилер"); };
   return <>
     <div className="box bidgo">
       {b.state === "new" && <><p><b>Запрос у менеджера</b>{MANAGER.name} увидит корзину, вашу просьбу и предложит цену.</p>{!d.view && <><p className="mute">В демо менеджера можно сыграть самому.</p><div className="line"><button type="button" className="btn" onClick={() => as("manager")}>Ответить за менеджера</button></div></>}</>}
       {b.state === "no" && <p><b>По этому заказу скидку не дали</b>{b.text || "Обычная цена дилера остаётся."}</p>}
       {b.prices && <><p>{b.state === "used" ? "Заказ оформлен на" : "Менеджер предлагает"}<b>{rub(sum)}</b><span className="mute">вместо {rub(full)}, дешевле на {rub(full - sum)}{b.state === "reply" ? `. Цена действует до ${day(b.until!)}` : ""}</span></p>{b.text && <p className="quote"><span className="mute">{MANAGER.name}</span>{b.text}</p>}</>}
       {b.state === "reply" && (staff ? <div className="line"><button type="button" className="btn" onClick={() => as("dealer")}>Посмотреть глазами дилера</button></div>
-        : canBuy(d) && <div className="line"><button type="button" className="add" onClick={() => { const o = takeBid(b.id); if (!o) return; say(o.over ? "Заказ отправлен: он выше лимита, решит менеджер" : "Заказ оформлен, счёт открыт"); scrollTo({ top: 0 }); go.push(`/lk/orders/${o.no}`); }}>Заказать по этой цене</button></div>)}
+        : canBuy(d) && <div className="line"><button type="button" className="add" onClick={() => { const o = takeBid(b.id); if (!o) return; say(o.status === "boss" ? "Цена принята, заказ подтвердит руководитель" : o.over ? "Заказ отправлен: он выше лимита, решит менеджер" : "Заказ оформлен, счёт открыт"); scrollTo({ top: 0 }); go.push(`/lk/orders/${o.no}`); }}>Заказать по этой цене</button></div>)}
       {b.order && <p><Link href={`/lk/orders/${b.order}`}>Заказ № {b.order}</Link></p>}
     </div>
     <div className="scroll"><table className="tb cards goods"><thead><tr><th>Товар</th><th className="n">Кол-во</th><th className="n">Цена</th><th className="n">Сумма</th></tr></thead><tbody>

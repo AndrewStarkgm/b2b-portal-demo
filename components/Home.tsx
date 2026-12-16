@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CATS } from "@/lib/dict.mjs";
-import { addLines, canBuy, cartOf, dealerOf, debtOf, lateOf, ordersOf, poolLine, purchases, rub, useDemo, type DB } from "@/lib/demo";
+import { addLines, canBuy, cartOf, dealerOf, debtOf, lateOf, ordersOf, poolLine, purchases, rub, sent, useDemo, type DB } from "@/lib/demo";
 import { cover, shot } from "./Rows";
 
 const Pic = ({ id }: { id: number }) => <img className="b-pic" src={shot(poolLine(id, 1).img, "l")} alt="" width={320} height={320} />;
@@ -43,6 +43,7 @@ const I: Record<string, string> = {
   home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", cat: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z", cart: "M2 4h3l3 11h10l3-8H6M9 20h.01M17 20h.01",
   orders: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", me: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6", bought: "M4 12a8 8 0 108-8c-3 0-5 1-7 4M4 3v5h5M12 8v5l3 2",
   bids: "M6 18L18 6M8 9a2 2 0 100-4 2 2 0 000 4zM16 19a2 2 0 100-4 2 2 0 000 4z",
+  chat: "M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5",
   fav: "M12 20S4 15 4 9a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z", money: "M3 6h18v12H3zM3 10h18M7 15h4", price: "M6 3h9l4 4v14H6zM9 11h7M9 15h7M12 11v7", company: "M4 21V5l8-2v18M12 9h8v12M2 21h20M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2",
   help: "M5 14v-2a7 7 0 0114 0v2M5 13h3v6H5zM16 13h3v6h-3zM19 19c0 2-3 2-5 2", dealers: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 010 7M18 14c3 1 4 3 4 6",
   ships: "M2 6h12v10H2zM14 10h4l4 3v3h-8M6 19a2 2 0 100-4 2 2 0 000 4zM18 19a2 2 0 100-4 2 2 0 000 4z", requests: "M4 4h16v16H4zM8 12l3 3 5-6",
@@ -52,7 +53,7 @@ export const Ico = ({ n }: { n: string }) => <svg className="ico" viewBox="0 0 2
 /** Нижнее меню телефона */
 export function Dock({ onHome, onCats, cats, inner }: { inner?: boolean; onHome?: () => void; onCats?: () => void; cats?: boolean }) {
   const d = useDemo(), at = usePathname(), n = cartOf(d).length, staff = d?.role === "manager", guest = d?.role === "guest";
-  const wait = staff ? d!.orders.filter((o) => o.status === "check").length : 0, orders = at.startsWith("/lk/orders");
+  const wait = staff ? d!.orders.filter((o) => o.status === "check").length : d?.chief ? ordersOf(d).filter((o) => o.status === "boss").length : 0, orders = at.startsWith("/lk/orders");
   const cls = (on: boolean) => (on ? "on" : "");
   return <nav className="dock" aria-label="Основное меню">
     <Link href="/" className={cls(at === "/" && !cats && !inner)} onClick={onHome && ((e) => { e.preventDefault(); onHome(); })}><Ico n="home" />Главная</Link>
@@ -71,9 +72,9 @@ export function CatSheet({ count, onPick, onClose }: { count: Record<number, num
 
 /** Подпись под разделом кабинета на телефоне */
 export function hint(d: DB, k: string): string {
-  if (k === "orders") return `всего ${(d.role === "manager" ? d.orders : ordersOf(d)).length}`;
+  if (k === "orders") return `всего ${(d.role === "manager" ? d.orders.filter(sent) : ordersOf(d)).length}`;
   if (k === "bought") return `товаров ${purchases(d).all.length}`;
   if (k === "fav") return d.fav.length ? `товаров ${d.fav.length}` : "пока пусто";
   if (k === "dealers") return `всего ${d.dealers.length}`;
-  return ({ bids: "скидки", money: "долг и акты", price: "файл Excel", company: "адреса, люди", help: "материалы", ships: "накладные", requests: "новые дилеры" } as Record<string, string>)[k] ?? "";
+  return ({ bids: "скидки", chat: d.role === "manager" ? "дилеры" : "чат и контакты", money: "долг и акты", price: "файл Excel", company: "адреса, люди", help: "материалы", ships: "накладные", requests: "новые дилеры" } as Record<string, string>)[k] ?? "";
 }

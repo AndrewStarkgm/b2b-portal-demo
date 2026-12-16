@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { approve, canBuy, cartOf, dealerOf, debtOf, dropLines, ME, num, place, rub, say, setQty, STATUS, toggleFav, typeOf, update, useDemo, word } from "@/lib/demo";
+import { approve, buyerMax, canBuy, cartOf, dealerOf, debtOf, dropLines, headOf, ME, num, place, rub, say, setQty, STATUS, toggleFav, typeOf, update, useDemo, word } from "@/lib/demo";
 import { calc, type Line } from "@/lib/promo";
+import { BossBar } from "./Boss";
 import { AskPrice } from "./Bids";
 import { Find, Foot, Offer, Top } from "./Shell";
 import { shot } from "./Rows";
@@ -14,7 +15,7 @@ export default function Cart() {
   if (!d) return <><Top find={<Find />} /><main className="page" /><Foot /></>;
   const t = typeOf(d), lines = cartOf(d), me = dealerOf(d), mgr = d.role === "manager";
   if (d.role === "guest" || d.view) return <><Top find={<Find />} /><main className="page"><h1>Корзина</h1><p className="box">{d.view ? "В режиме просмотра корзина дилера закрыта. Чтобы оформить заказ за него, вернитесь к себе и нажмите «Заказ за дилера»." : <>Оптовые цены и заказ доступны после регистрации. <Link href="/lk">Подать заявку</Link></>}</p></main><Foot /></>;
-  const ty = t as "a" | "b", c = calc(lines, ty), debt = debtOf(d), free = me.limit - debt, over = c.sum > free, retail = lines.reduce((s, l) => s + l.q * l.r, 0);
+  const ty = t as "a" | "b", c = calc(lines, ty), debt = debtOf(d), free = me.limit - debt, over = c.sum > free, retail = lines.reduce((s, l) => s + l.q * l.r, 0), max = buyerMax(d), boss = max !== null && c.sum > max;
   const address = me.addr.includes(addr) ? addr : me.addr[0], order = done && d.orders.find((o) => o.no === done);
   const on = sel.filter((id) => lines.some((l) => l.id === id)), all = on.length === lines.length && lines.length > 0;
   const rowsOf = (l: Line) => c.rows.filter((r) => r.l.id === l.id);
@@ -23,10 +24,10 @@ export default function Cart() {
 
   if (order) return (
     <><Top find={<Find />} /><main className="page">
-      <h1>Заказ № {order.no} оформлен</h1>
+      <h1>Заказ № {order.no} {order.status === "boss" ? "ждёт руководителя" : order.boss?.no !== undefined ? "возвращён" : "оформлен"}</h1>
       <div className="box thanks">
         <p>{rub(order.sum)}, {order.lines.length} {word(order.lines.length, "позиция", "позиции", "позиций")}. Статус: <b>{STATUS[order.status]}</b>.</p>
-        {order.status === "check"
+        {order.status === "boss" || order.status === "no" ? <BossBar o={order} d={d} /> : order.status === "check"
           ? <><p>{order.over ? "Сумма выше свободного лимита, поэтому решает менеджер." : "Менеджер проверит наличие и согласует заказ."} После этого откроется счёт.</p>
             <p className="mute">В демо менеджера можно сыграть самому.</p>
             <div className="line"><button type="button" className="btn" onClick={() => { approve(order.no); say("Менеджер согласовал заказ, счёт открыт"); }}>Согласовать за менеджера</button><Link className="btn ghost" href={`/lk/orders/${order.no}`}>Открыть заказ</Link></div></>
@@ -80,9 +81,11 @@ export default function Cart() {
                 {c.full > c.sum && <div className="promo"><dt>Акции</dt><dd>−{rub(c.full - c.sum)}</dd></div>}
                 <div className="big"><dt>Итого с НДС</dt><dd>{rub(c.sum)}</dd></div>
                 <div className={over ? "over" : ""}><dt>{over ? "Больше лимита на" : "Останется по лимиту"}</dt><dd>{rub(Math.abs(free - c.sum))}</dd></div>
+                {max !== null && <div className={boss ? "over" : ""}><dt>Можете заказать сами до</dt><dd>{rub(max)}</dd></div>}
               </dl>
+              {boss && <p className="mute">Сумма больше вашего лимита. Сначала заказ подтвердит {headOf(d)!.name}, потом его увидит поставщик.</p>}
               {over && <p className="mute">Заказ можно отправить, решение примет менеджер.</p>}
-              <button className="add">{mgr ? "Оформить за дилера" : over ? "Отправить на согласование" : "Оформить заказ"}</button>
+              <button className="add">{mgr ? "Оформить за дилера" : boss ? "Отправить руководителю" : over ? "Отправить на согласование" : "Оформить заказ"}</button>
               {!mgr && <AskPrice sum={c.sum} terms={terms} />}
               <p className="mute">Оплата по счёту, отсрочка {me.days} дн. от даты отгрузки.</p>
             </form>

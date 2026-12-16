@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { calc } from "@/lib/promo";
 import { Dock } from "./Home";
+import { HeadStrip } from "./Boss";
 import { TourStart } from "./Tour";
-import { cartOf, dealerOf, reset, rub, say, typeOf, update, useDemo, useSay, word, type Role } from "@/lib/demo";
+import { cartOf, dealerOf, headOf, reset, rub, say, typeOf, update, useDemo, useSay, word, type Role } from "@/lib/demo";
 
 const ROLES: [Role, string][] = [["dealer", "Дилер"], ["manager", "Менеджер"], ["guest", "Гость"]];
 export const Glass = () => <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>;
@@ -21,7 +22,7 @@ export function Find() {
 
 export function Top({ find, onLogo }: { find: ReactNode; onLogo?: () => void }) {
   const d = useDemo(), go = useRouter(), cart = cartOf(d), t = typeOf(d), n = cart.length;
-  const role = (r: Role) => { update(() => ({ role: r, dealer: "zav", view: false })); say(r === "dealer" ? "Вы дилер: свои цены, заказы и документы" : r === "manager" ? "Вы менеджер поставщика: дилеры, согласование, отгрузки" : "Вы гость: розничные цены, без кабинета"); if (r !== "guest" && location.pathname.includes("/lk")) go.push("/lk"); };
+  const role = (r: Role) => { update(() => ({ role: r, dealer: "zav", view: false, chief: false })); say(r === "dealer" ? "Вы дилер: свои цены, заказы и документы" : r === "manager" ? "Вы менеджер поставщика: дилеры, согласование, отгрузки" : "Вы гость: розничные цены, без кабинета"); if (r !== "guest" && location.pathname.includes("/lk")) go.push("/lk"); };
   return (
     <header className="top">
       <div className="strip"><div>
@@ -32,12 +33,13 @@ export function Top({ find, onLogo }: { find: ReactNode; onLogo?: () => void }) 
         <button type="button" className="again" onClick={() => { reset(); say("Демо собрано заново"); go.push("/"); }}>Начать заново</button>
       </div></div>
       {d?.view && <div className="spy"><div>Вы смотрите кабинет дилера «{dealerOf(d).name}». Заказать и изменить ничего нельзя. <button type="button" onClick={() => { update(() => ({ role: "manager", view: false })); go.push("/lk/dealers"); }}>Вернуться к себе</button></div></div>}
+      {d?.role === "dealer" && d.chief && <HeadStrip d={d} />}
       <div className="bar">
         <Link className="logo" href="/" onClick={onLogo && ((e) => { e.preventDefault(); onLogo(); })}><span>Инструмент<em>Опт</em></span><small>оптовый портал</small></Link>
         <Link className="to-cat" href="/" onClick={onLogo && ((e) => { e.preventDefault(); onLogo(); })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>Каталог</Link>
         {find}
         <nav className="acts">
-          <Link href="/lk" className="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg><div><span>{d?.role === "manager" ? MAN : d?.role === "guest" ? "Гость" : d ? dealerOf(d).contact : " "}</span><b>{d?.role === "guest" ? "Стать дилером" : "Кабинет"}</b></div></Link>
+          <Link href="/lk" className="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg><div><span>{d?.role === "manager" ? MAN : d?.role === "guest" ? "Гость" : d ? (d.chief && headOf(d)?.name) || dealerOf(d).contact : " "}</span><b>{d?.role === "guest" ? "Стать дилером" : "Кабинет"}</b></div></Link>
           <Link href="/cart" className="cart"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M1 2h4l3.500 13h12L24 6H6" /><circle cx="10" cy="20" r="1.8" /><circle cx="19" cy="20" r="1.8" /></svg><div><span>Корзина{n ? `, ${n} ${word(n, "позиция", "позиции", "позиций")}` : ""}</span><b>{rub(t === "r" ? 0 : calc(cart, t).sum)}</b></div>{n > 0 && <i>{n}</i>}</Link>
         </nav>
       </div>

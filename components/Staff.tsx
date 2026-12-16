@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { approve, day, DAY, dealerOf, debtOf, lateOf, num, patch, rub, say, ship, update, type DB, type Dealer, type Order, type Request } from "@/lib/demo";
+import { approve, day, DAY, dealerOf, debtOf, lateOf, num, patch, rub, say, sent, ship, update, type DB, type Dealer, type Order, type Request } from "@/lib/demo";
 import { BidRows } from "./Bids";
 import { OrderRows, Tot } from "./Lk";
 
@@ -16,7 +16,7 @@ export function StaffBar({ o, d }: { o: Order; d: DB }) {
     </div><p className="mute">На рабочем портале отгрузка и оплата приходят из 1С сами. Здесь это имитация.</p></>}</div>;
 }
 export function Board({ d }: { d: DB }) {
-  const wait = d.orders.filter((o) => o.status === "check"), month = d.orders.filter((o) => o.at > Date.now() - 30 * DAY && o.status !== "no");
+  const wait = d.orders.filter((o) => o.status === "check"), month = d.orders.filter((o) => sent(o) && o.at > Date.now() - 30 * DAY && o.status !== "no");
   const bids = d.bids.filter((b) => b.state === "new");
   const late = d.dealers.map((x) => ({ x, late: lateOf(d, x.id) })).filter((x) => x.late).sort((a, b) => b.late - a.late);
   return <><h1>Обзор</h1>
@@ -36,7 +36,7 @@ export function Dealers({ d }: { d: DB }) {
       <td><b>{x.name}</b><small>ИНН {x.inn}, {x.city}, {x.contact}</small></td>
       <td>{x.access}{x.access !== "активен" && <small><button type="button" className="link" onClick={() => { update((y) => ({ dealers: y.dealers.map((z) => (z.id === x.id ? { ...z, access: "не входил" as const } : z)) })); say("Доступ создан. В демо письмо не отправляется"); }}>{x.access === "нет доступа" ? "Создать доступ" : "Выслать ещё раз"}</button></small>}</td>
       <td className="n"><b>{rub(debtOf(d, x.id))}</b><small>из {rub(x.limit)}</small>{late > 0 && <small className="warn">просрочено {rub(late)}</small>}</td>
-      <td><div className="line"><button type="button" className="btn" onClick={() => { update(() => ({ dealer: x.id })); say(`Цены: ${x.name}`); go.push("/"); }}>Заказ за дилера</button><button type="button" className="btn ghost" onClick={() => { update(() => ({ role: "dealer", dealer: x.id, view: true })); go.push("/lk"); }}>Войти как дилер</button></div></td>
+      <td><div className="line"><button type="button" className="btn" onClick={() => { update(() => ({ dealer: x.id })); say(`Цены: ${x.name}`); go.push("/"); }}>Заказ за дилера</button><button type="button" className="btn ghost" onClick={() => { update(() => ({ role: "dealer", dealer: x.id, view: true, chief: false })); go.push("/lk"); }}>Войти как дилер</button></div></td>
     </tr>;
   };
   return <><h1>Мои дилеры</h1>

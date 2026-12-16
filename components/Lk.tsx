@@ -1,17 +1,19 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { addLines, again, canBuy, day, DAY, dealerOf, debtOf, lateOf, MANAGER, num, ordersOf, owes, patch, pay, purchases, rub, say, STATUS, STEPS, toggleFav, update, useDemo, word, type DB, type Order, type Status } from "@/lib/demo";
+import { addLines, again, canBuy, day, DAY, dealerOf, debtOf, headOf, lateOf, MANAGER, num, ordersOf, owes, patch, pay, purchases, rub, say, sent, STATUS, STEPS, toggleFav, unread, update, useDemo, word, write, type DB, type Order, type Status } from "@/lib/demo";
 import { saveOrders, savePrice } from "@/lib/files";
 import { Find, Foot, Top } from "./Shell";
 import { shot } from "./Rows";
 import Doc from "./Doc";
 import { hint, Ico, Purse } from "./Home";
+import { Chat, Chats, MyManager } from "./Chat";
+import { asHead, BossBar } from "./Boss";
 import { BidRows, Bids, OneBid } from "./Bids";
 import { Apply, Board, Dealers, Requests, Ships, StaffBar } from "./Staff";
 
-const DEAL: [string, string][] = [["", "Обзор"], ["orders", "Заказы"], ["bids", "Запросы цены"], ["bought", "Ранее заказанные"], ["fav", "Избранное и сравнение"], ["money", "Взаиморасчёты"], ["price", "Прайс-лист"], ["company", "Компания и доступы"], ["help", "Поддержка дилера"]];
-const STAFF: [string, string][] = [["", "Обзор"], ["dealers", "Мои дилеры"], ["orders", "Заказы дилеров"], ["bids", "Запросы цены"], ["ships", "Отправки"], ["requests", "Заявки на опт"]];
+const DEAL: [string, string][] = [["", "Обзор"], ["orders", "Заказы"], ["bids", "Запросы цены"], ["bought", "Ранее заказанные"], ["fav", "Избранное и сравнение"], ["money", "Взаиморасчёты"], ["price", "Прайс-лист"], ["chat", "Мой менеджер"], ["company", "Компания и доступы"], ["help", "Поддержка дилера"]];
+const STAFF: [string, string][] = [["", "Обзор"], ["dealers", "Мои дилеры"], ["orders", "Заказы дилеров"], ["bids", "Запросы цены"], ["chat", "Сообщения"], ["ships", "Отправки"], ["requests", "Заявки на опт"]];
 
 export default function Lk({ path }: { path: string[] }) {
   const d = useDemo(), [a = "", b = "", c = ""] = path;
@@ -21,9 +23,9 @@ export default function Lk({ path }: { path: string[] }) {
   const staff = d.role === "manager", menu = staff ? STAFF : DEAL, me = dealerOf(d);
   const bids = () => (b ? <OneBid d={d} id={b} /> : <Bids d={d} />);
   const body: Record<string, () => ReactNode> = staff
-    ? { "": () => <Board d={d} />, dealers: () => <Dealers d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={d.orders} />), bids, ships: () => <Ships d={d} />, requests: () => <Requests d={d} /> }
-    : { "": () => <Home d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={ordersOf(d)} />), bids, bought: () => <Bought d={d} />, fav: () => <Fav d={d} />, money: () => <Money d={d} />, price: () => <PriceList d={d} />, company: () => <Company d={d} />, help: () => <Help /> };
-  const badge = (k: string) => (k === "bids" ? d.bids.filter((x) => (staff ? x.state === "new" : x.state === "reply" && x.dealer === d.dealer)).length : !staff ? 0 : k === "orders" ? d.orders.filter((o) => o.status === "check").length : k === "requests" ? d.requests.filter((r) => r.state === "new").length : 0);
+    ? { "": () => <Board d={d} />, dealers: () => <Dealers d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={d.orders.filter(sent)} />), bids, chat: () => <Chats d={d} id={b} />, ships: () => <Ships d={d} />, requests: () => <Requests d={d} /> }
+    : { "": () => <Home d={d} />, orders: () => (b ? <One d={d} no={b} /> : <Orders d={d} list={ordersOf(d)} />), bids, chat: () => <Chat key={d.dealer + b} d={d} order={b} />, bought: () => <Bought d={d} />, fav: () => <Fav d={d} />, money: () => <Money d={d} />, price: () => <PriceList d={d} />, company: () => <Company d={d} />, help: () => <Help d={d} /> };
+  const badge = (k: string) => (k === "chat" ? (staff ? d.dealers.reduce((s, x) => s + unread(d, x.id), 0) : d.view ? 0 : unread(d, d.dealer)) : k === "bids" ? d.bids.filter((x) => (staff ? x.state === "new" : x.state === "reply" && x.dealer === d.dealer)).length : !staff ? (d.chief && k === "orders" ? ordersOf(d).filter((o) => o.status === "boss").length : 0) : k === "orders" ? d.orders.filter((o) => o.status === "check").length : k === "requests" ? d.requests.filter((r) => r.state === "new").length : 0);
   return (
     <><Top find={<Find />} />
       <main className={"lk" + (a ? " in" : "") + (b ? " deep" : "")}>
@@ -41,25 +43,26 @@ export const Tot = ({ items }: { items: [string, ReactNode, string?][] }) => <dl
 const It = ({ l, note }: { l: { img: string; sku: string; name: string }; note?: string }) => <div className="it"><img src={shot(l.img, "s")} alt="" loading="lazy" width={44} height={44} /><div><Link href={`/?q=${l.sku}`}>{l.name}</Link><small>{l.sku}{note && <b className="warn"> {note}</b>}</small></div></div>;
 
 function Home({ d }: { d: DB }) {
-  const list = ordersOf(d), due = purchases(d).due, bids = d.bids.filter((x) => x.dealer === d.dealer && x.state === "reply");
+  const list = ordersOf(d), due = purchases(d).due, boss = d.chief ? list.filter((o) => o.status === "boss") : [], bids = d.bids.filter((x) => x.dealer === d.dealer && x.state === "reply");
   return <>
     <h1>Обзор</h1>
     <Purse d={d} />
+    {boss.length > 0 && <div className="bidnew"><h2>Ждут вашего подтверждения</h2><OrderRows list={boss} d={d} /></div>}
     {bids.length > 0 && <div className="bidnew"><h2>Менеджер ответил ценой</h2><BidRows list={bids} d={d} /></div>}
     <div className="cols">
       <div>
         <h2>Последние заказы</h2>
         <OrderRows list={list.slice(0, 5)} d={d} /><p><Link className="link" href="/lk/orders">Все заказы: {list.length}</Link></p>
       </div>
-      <aside className="box mgr"><h2>{MANAGER.name}</h2><p className="mute">{MANAGER.post}</p><p><b>{MANAGER.phone}</b><br />{MANAGER.mail}</p>{!d.view && <Ask what="Вопрос менеджеру" text="Написать менеджеру" />}</aside>
+      <MyManager d={d} />
     </div>
     {due.length > 0 && <><h2>Пора дозаказать</h2><Due d={d} /></>}
   </>;
 }
-function Ask({ what, text }: { what: string; text: string }) {
+function Ask({ what, text, dealer }: { what: string; text: string; dealer: string }) {
   const [on, setOn] = useState(false), [t, setT] = useState("");
   if (!on) return <button type="button" className="btn ghost" onClick={() => setOn(true)}>{text}</button>;
-  return <form className="ask" onSubmit={(e) => { e.preventDefault(); if (!t.trim()) return; update((x) => ({ asks: [{ what: `${what}: ${t.trim()}`, at: Date.now() }, ...x.asks] })); say("Принято. В демо сообщение никуда не уходит"); setOn(false); setT(""); }}><textarea rows={3} autoFocus maxLength={500} aria-label={what} value={t} onChange={(e) => setT(e.target.value)} /><button className="btn">Отправить</button></form>;
+  return <form className="ask" onSubmit={(e) => { e.preventDefault(); if (!t.trim()) return; write(dealer, `${what}. ${t.trim()}`); say("Отправлено менеджеру, ответ придёт в чат"); setOn(false); setT(""); }}><textarea rows={3} autoFocus maxLength={500} aria-label={what} value={t} onChange={(e) => setT(e.target.value)} /><button className="btn">Отправить</button></form>;
 }
 
 const Thumbs = ({ o }: { o: Order }) => { const l = o.lines.filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i); return <span className="ths">{l.slice(0, 4).map((x) => <img key={x.id} src={shot(x.img, "s")} alt="" width={44} height={44} loading="lazy" />)}{l.length > 4 && <i>+{l.length - 4}</i>}</span>; };
@@ -75,7 +78,7 @@ export function OrderRows({ list, d }: { list: Order[]; d: DB }) {
   </tbody></table></div>;
 }
 type Tab = Status | "" | "debt";
-const TABS: [Tab, string][] = [["", "Все"], ["check", "На согласовании"], ["ok", "Счёт выставлен"], ["ship", "Отправлены"], ["done", "Получены"], ["debt", "К оплате"], ["no", "Отменены"]];
+const TABS: [Tab, string][] = [["", "Все"], ["boss", "Ждут руководителя"], ["check", "На согласовании"], ["ok", "Счёт выставлен"], ["ship", "Отправлены"], ["done", "Получены"], ["debt", "К оплате"], ["no", "Отменены"]];
 function Orders({ d, list }: { d: DB; list: Order[] }) {
   const [st, setSt] = useState<Tab>(""), [days, setDays] = useState(0), [q, setQ] = useState(""), [n, setN] = useState(15), low = q.trim().toLowerCase(), staff = d.role === "manager";
   const has = (o: Order) => [o.no, o.own, dealerOf(d, o.dealer).name, ...o.lines.map((l) => l.sku + " " + l.name)].some((x) => x.toLowerCase().includes(low));
@@ -87,28 +90,29 @@ function Orders({ d, list }: { d: DB; list: Order[] }) {
     <div className="filt"><input type="search" aria-label="Поиск по заказам" placeholder={staff ? "Номер, дилер, артикул, товар" : "Номер, артикул или товар"} value={q} onChange={(e) => setQ(e.target.value)} />
       <select aria-label="Период" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={0}>За всё время</option><option value={30}>30 дней</option><option value={90}>90 дней</option><option value={365}>Год</option></select>
       <button type="button" className="btn ghost" disabled={!vis.length} onClick={() => saveOrders(vis, d)}>Выгрузить в Excel</button></div>
-    <div className="tabs">{TABS.map(([k, t]) => <button type="button" key={k} aria-pressed={st === k} onClick={() => setSt(k)}>{t} <small>{base.filter((o) => is(o, k)).length}</small></button>)}</div>
+    <div className="tabs">{TABS.filter(([k]) => k !== "boss" || !staff).map(([k, t]) => <button type="button" key={k} aria-pressed={st === k} onClick={() => setSt(k)}>{t} <small>{base.filter((o) => is(o, k)).length}</small></button>)}</div>
     {vis.length ? <OrderRows list={vis.slice(0, n)} d={d} /> : <p className="box">Таких заказов нет. Измените период или статус.</p>}
     {vis.length > n && <div className="line"><button type="button" className="btn ghost" onClick={() => setN(n + 30)}>Показать ещё</button></div>}
   </>;
 }
 function One({ d, no }: { d: DB; no: string }) {
   const o = d.orders.find((x) => x.no === no), staff = d.role === "manager";
-  if (!o || (!staff && o.dealer !== d.dealer)) return <><h1>Заказ не найден</h1><p className="box">Он мог быть оформлен на другую организацию. <Link href="/lk/orders">Все заказы</Link></p></>;
-  const at = STEPS.indexOf(o.status), open = o.status !== "check" && o.status !== "no";
+  if (!o || (!staff && o.dealer !== d.dealer) || ((staff || d.view) && !sent(o))) return <><h1>Заказ не найден</h1><p className="box">Он мог быть оформлен на другую организацию. <Link href="/lk/orders">Все заказы</Link></p></>;
+  const flow: Status[] = o.boss ? ["boss", ...STEPS] : STEPS, at = flow.indexOf(o.status), open = o.status !== "boss" && o.status !== "check" && o.status !== "no";
   return <>
     <p className="way"><Link href="/lk/orders">Заказы</Link></p>
-    <div className="head"><h1>Заказ № {o.no}</h1><p className="tot">от {day(o.at)}, {rub(o.sum)}</p>{canBuy(d) && !staff && <div className="tools"><button type="button" className="add" onClick={() => again(o.lines)}>Повторить заказ</button></div>}</div>
+    <div className="head"><h1>Заказ № {o.no}</h1><p className="tot">от {day(o.at)}, {rub(o.sum)}</p>{canBuy(d) && !staff && o.status !== "boss" && <div className="tools"><button type="button" className="add" onClick={() => again(o.lines)}>Повторить заказ</button></div>}</div>
     {staff && <StaffBar o={o} d={d} />}
-    {o.status === "no" ? <p className="box">Заказ отменён.</p> : <ol className="steps">{STEPS.map((s, i) => <li key={s} className={i < at ? "past" : i === at ? "now" : ""}>{STATUS[s]}<small>{i === 0 ? day(o.at) : i === 2 && o.shipAt ? day(o.shipAt) : " "}</small></li>)}</ol>}
+    {!staff && (o.status === "boss" || o.boss?.no !== undefined) && <div className="box staff"><BossBar o={o} d={d} /></div>}
+    {o.status === "no" ? <p className="box">Заказ отменён.</p> : <ol className={"steps" + (o.boss ? " five" : "")}>{flow.map((s, i) => <li key={s} className={i < at ? "past" : i === at ? "now" : ""}>{STATUS[s]}<small>{i === 0 ? day(o.at) : s === "ship" && o.shipAt ? day(o.shipAt) : " "}</small></li>)}</ol>}
     <div className="cols three">
       <div className="box"><h2>Документы</h2>
-        {open ? <p><Link href={`/lk/doc/schet/${o.no}`}>Счёт на оплату № {o.no}</Link></p> : <p className="mute">{o.status === "no" ? "По отменённому заказу документов нет." : "Счёт откроется, когда менеджер согласует заказ."}</p>}
+        {open ? <p><Link href={`/lk/doc/schet/${o.no}`}>Счёт на оплату № {o.no}</Link></p> : <p className="mute">{o.status === "no" ? "По отменённому заказу документов нет." : o.status === "boss" ? "Счёт откроется, когда заказ подтвердит руководитель и согласует менеджер." : "Счёт откроется, когда менеджер согласует заказ."}</p>}
         {o.upd && <p><Link href={`/lk/doc/upd/${o.no}`}>УПД № {o.upd}</Link></p>}<p><Pay o={o} /></p></div>
       <div className="box"><h2>Доставка</h2><p>{o.way}</p><p className="mute">{o.address}</p>
         {o.carrier && <p>{o.carrier}{o.track ? <>, накладная <b>{o.track}</b></> : ", накладная ещё не пришла"}</p>}
         {o.status === "ship" && !staff && !d.view && <button type="button" className="link" onClick={() => { patch(o.no, () => ({ status: "done" })); say("Отметили получение"); }}>Груз получен</button>}</div>
-      <div className="box"><h2>Сведения</h2><p>{dealerOf(d, o.dealer).name}</p><p className="mute">Оформлен: {o.src}<br />Номер в 1С (имитация): ЦБ-{o.no.padStart(6, "0")}{o.own && <><br />Ваш номер: {o.own}</>}</p>{o.comment && <p>{o.comment}</p>}</div>
+      <div className="box"><h2>Сведения</h2><p>{dealerOf(d, o.dealer).name}</p><p className="mute">Оформлен: {o.src}{o.by && `, ${o.by}`}<br />{o.boss?.ok && <>Подтвердил руководитель: {o.boss.ok}<br /></>}Номер в 1С (имитация): ЦБ-{o.no.padStart(6, "0")}{o.own && <><br />Ваш номер: {o.own}</>}</p>{o.comment && <p>{o.comment}</p>}{sent(o) && !d.view && <p><Link href={`/lk/chat/${staff ? o.dealer : o.no}`}>{staff ? "Написать дилеру" : "Спросить менеджера об этом заказе"}</Link></p>}</div>
     </div>
     <div className="scroll"><table className="tb cards goods"><thead><tr><th>Товар</th><th className="n">Цена</th><th className="n">Кол-во</th><th className="n">Сумма</th></tr></thead><tbody>
       {o.lines.map((l, i) => <tr key={i}><td><It l={l} note={l.note} /></td><td className="n">{rub(l.price)}</td><td className="n">{num(l.q)}</td><td className="n">{rub(l.q * l.price)}</td></tr>)}
@@ -178,17 +182,23 @@ function PriceList({ d }: { d: DB }) {
       <button type="button" className="add" disabled={busy} onClick={async () => { setBusy(true); try { await savePrice(d); } catch { say("Не удалось собрать прайс, попробуйте ещё раз"); } setBusy(false); }}>{busy ? "Собираем…" : "Скачать прайс-лист"}</button></div></>;
 }
 function Company({ d }: { d: DB }) {
-  const me = dealerOf(d), ro = d.view, list = d.people[me.id] ?? [], setP = (p: typeof list) => update((x) => ({ people: { ...x.people, [me.id]: p } }));
+  const me = dealerOf(d), ro = d.view, head = headOf(d), own = !ro && (d.chief || !head), list = d.people[me.id] ?? [], setP = (p: typeof list) => update((x) => ({ people: { ...x.people, [me.id]: p } }));
   return <><h1>Компания и доступы</h1>
     <div className="cols half">
-      <div className="box"><h2>Реквизиты</h2><dl className="kv">{[["Название", me.name], ["ИНН", me.inn], ["КПП", me.kpp], ["Город", me.city], ["Отсрочка", `${me.days} дней`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><p className="mute">Реквизиты приходят из 1С, в демо это имитация.</p>{!ro && <Ask what="Изменить реквизиты" text="Попросить изменить" />}</div>
+      <div className="box"><h2>Реквизиты</h2><dl className="kv">{[["Название", me.name], ["ИНН", me.inn], ["КПП", me.kpp], ["Город", me.city], ["Отсрочка", `${me.days} дней`]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><p className="mute">Реквизиты приходят из 1С, в демо это имитация.</p>{!ro && <Ask what="Изменить реквизиты" text="Попросить изменить" dealer={me.id} />}</div>
       <div className="box"><h2>Адреса доставки</h2><ul className="plain">{me.addr.map((a) => <li key={a}>{a}</li>)}</ul>
         {!ro && <form className="inl" onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget, v = String(new FormData(f).get("a")).trim(); if (!v || me.addr.includes(v)) return; update((x) => ({ dealers: x.dealers.map((y) => (y.id === me.id ? { ...y, addr: [...y.addr, v] } : y)) })); f.reset(); say("Адрес добавлен, он уже в оформлении"); }}><input name="a" maxLength={120} aria-label="Новый адрес" placeholder="Город, улица, дом" /><button className="btn">Добавить</button></form>}</div>
     </div>
     <h2>Сотрудники</h2>
-    <div className="scroll"><table className="tb cards"><thead><tr><th>Сотрудник</th><th>Что может</th><th>Доступ</th></tr></thead><tbody>{list.map((p, i) => <tr key={p.mail}><td>{p.name}<small>{p.mail}</small></td><td>{p.role}</td><td><label className="sw-l"><input type="checkbox" disabled={ro || i === 0} checked={p.on} onChange={() => setP(list.map((x, k) => (k === i ? { ...x, on: !x.on } : x)))} />{p.on ? "открыт" : "закрыт"}</label></td></tr>)}</tbody></table></div>
-    {!ro && <form className="inl" onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget, v = new FormData(f), name = String(v.get("n")).trim(); if (!name) return; setP([...list, { name, role: String(v.get("r")), mail: `user${list.length + 1}-${me.id}@example.ru`, on: true }]); f.reset(); say("Сотрудник добавлен. Писем демо не отправляет"); }}><input name="n" maxLength={60} aria-label="Имя сотрудника" placeholder="Имя сотрудника" /><select name="r" aria-label="Роль"><option>Закупщик</option><option>Бухгалтер, только документы</option><option>Руководитель, только просмотр</option></select><button className="btn">Добавить</button></form>}
+    <p className="mute gap">Заказ больше лимита закупщика сначала подтверждает руководитель. Только после этого его видит поставщик.</p>
+    {!own && !ro && <div className="line"><span>Лимиты и доступы меняет {head!.name}.</span><button type="button" className="btn ghost" onClick={() => asHead(true)}>Войти как руководитель</button></div>}
+    <div className="scroll"><table className="tb cards"><thead><tr><th>Сотрудник</th><th>Что может</th><th>Заказ без подтверждения, ₽</th><th>Доступ</th></tr></thead><tbody>{list.map((p, i) => <tr key={p.mail}><td>{p.name}<small>{p.mail}</small></td><td>{p.role}</td><td>{!p.role.startsWith("Закупщик") ? "—" : own ? <Max key={p.limit} v={p.limit ?? 0} name={p.name} save={(v) => { setP(list.map((x, k) => (k === i ? { ...x, limit: v } : x))); say(`${p.name} заказывает сам до ${rub(v)}`); }} /> : p.limit === undefined ? "без ограничения" : `до ${num(p.limit)}`}{p.role.startsWith("Закупщик") && <small className="m-only">₽ за заказ без подтверждения</small>}</td><td><label className="sw-l"><input type="checkbox" disabled={!own || i === 0 || p === head} checked={p.on} onChange={() => setP(list.map((x, k) => (k === i ? { ...x, on: !x.on } : x)))} />{p.on ? "открыт" : "закрыт"}</label></td></tr>)}</tbody></table></div>
+    {own && <form className="inl" onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget, v = new FormData(f), name = String(v.get("n")).trim(); if (!name) return; setP([...list, { name, role: String(v.get("r")), mail: `user${list.length + 1}-${me.id}@example.ru`, on: true, ...(v.get("r") === "Закупщик" ? { limit: 50000 } : {}) }]); f.reset(); say("Сотрудник добавлен. Писем демо не отправляет"); }}><input name="n" maxLength={60} aria-label="Имя сотрудника" placeholder="Имя сотрудника" /><select name="r" aria-label="Роль"><option>Закупщик</option><option>Бухгалтер, только документы</option><option>Руководитель, подтверждает заказы</option></select><button className="btn">Добавить</button></form>}
   </>;
 }
+function Max({ v, name, save }: { v: number; name: string; save: (v: number) => void }) {
+  const [t, setT] = useState(String(v)), ok = () => { const n = Number(t); if (t && n !== v) save(n); else setT(String(v)); };
+  return <input className="q max" inputMode="numeric" aria-label={`Лимит на заказ, ${name}`} value={t} onChange={(e) => setT(e.target.value.replace(/\D/g, "").slice(0, 8))} onBlur={ok} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+}
 const MAT: [string, string][] = [["Фото и описания для вашего сайта", "Выгрузка по выбранным маркам: фото, характеристики, штрихкоды"], ["Ценники и вывеска", "Макеты для печати и оформление витрины"], ["Каталоги и стенды в магазин", "Бумажные каталоги, стойки, образцы"], ["Обучение продавцов", "Занятие по новинкам, онлайн или у вас"], ["Гарантия и возврат", "Примем обращение по браку и подскажем сервис"]];
-const Help = () => <><h1>Поддержка дилера</h1><p className="lead">Материалы и помощь от поставщика. Заявки в демо никуда не уходят.</p><div className="mats">{MAT.map(([t, x]) => <div className="box" key={t}><h2>{t}</h2><p>{x}</p><Ask what={t} text="Запросить" /></div>)}</div></>;
+const Help = ({ d }: { d: DB }) => <><h1>Поддержка дилера</h1><p className="lead">Материалы и помощь от поставщика. Заявка попадёт в чат с вашим менеджером. В демо она остаётся в вашем браузере.</p><div className="mats">{MAT.map(([t, x]) => <div className="box" key={t}><h2>{t}</h2><p>{x}</p>{!d.view && <Ask what={t} text="Запросить" dealer={d.dealer} />}</div>)}</div></>;
