@@ -1,10 +1,11 @@
 /* баннеры, карточка лимита, новые детали на всех экранах */
-.banners{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:12px;margin-bottom:26px}
-.bn{position:relative;overflow:hidden;border-radius:10px;min-height:190px;padding:20px;display:flex;flex-direction:column;align-items:flex-start;text-decoration:none;color:var(--ink);isolation:isolate}
-.bn>b{font-size:24px;line-height:1.1;letter-spacing:-.02em;max-width:62%}
-.bn>span{margin-top:8px;max-width:54%;line-height:1.35}
-.bn>i{margin-top:auto;font-style:normal;font-weight:600;background:#fff;color:var(--ink);border-radius:var(--r);padding:8px 14px}
-.bn:hover>i{text-decoration:underline;text-underline-offset:3px}
+.banners{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:14px;margin-bottom:40px}
+.bn{position:relative;overflow:hidden;border-radius:var(--R);min-height:250px;padding:28px;display:flex;flex-direction:column;align-items:flex-start;text-decoration:none;color:var(--ink);isolation:isolate}
+.bn>b{font-size:27px;line-height:1.12;letter-spacing:-.015em;max-width:62%}
+.bn>span{margin:8px 0 14px;max-width:56%;line-height:1.35}
+.bn>i{margin-top:auto;font-style:normal;font-weight:500;background:#fff;color:var(--ink);border-radius:var(--r);padding:11px 18px}
+.bn .b-pic{transition:transform .4s}
+.bn:hover .b-pic{transform:scale(1.05)}
 .bn.sun{background:var(--b1)}
 .bn.clay{background:var(--b3)}
 .bn.dark{background:var(--b2);color:#fff}
@@ -13,10 +14,10 @@
 .sheet em{display:flex;justify-content:space-between;font-style:normal;padding:8px 22px 8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
 .sheet u{text-decoration:none;font-weight:600;background:var(--mark);padding:0 6px;border-radius:3px}
 .sheet em:last-child{border:0;padding-bottom:22px}
-.purse{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;display:grid;grid-template-columns:auto minmax(120px,1fr) auto;gap:14px 32px;align-items:center;margin:16px 0 8px}
+.purse{background:var(--soft);border-radius:var(--R);padding:26px 28px;display:grid;grid-template-columns:auto minmax(120px,1fr) auto;gap:14px 32px;align-items:center;margin:16px 0 8px}
 .purse p,.purse dt{font-size:13px;color:var(--mute)}
 .purse p b{display:block;font-size:30px;line-height:1.15;letter-spacing:-.02em;color:var(--ink);white-space:nowrap}
-.lim{height:10px;border-radius:5px;background:#e8eaed;overflow:hidden}
+.lim{height:8px;border-radius:4px;background:#dcdde4;overflow:hidden}
 .lim i{display:block;height:100%;background:var(--lim)}
 .purse dl{display:flex;gap:28px}
 .purse dd{font-weight:600;font-size:16px;white-space:nowrap}
@@ -28,16 +29,15 @@
 .ths{display:flex;gap:4px;align-items:center}
 .ths img{width:38px;height:38px;object-fit:contain}
 .ths i{font-style:normal;font-size:13px;color:var(--mute);padding-left:4px}
-.tiles button{border-radius:8px}
 .tiles button{background:var(--tile)}
 .tiles button:hover{background:var(--tile-h)}
-.pp{display:flex;justify-content:center;gap:4px;margin:-18px -18px 16px;height:170px;padding:12px;border-radius:4px 4px 0 0;background:var(--tile)}
+.pp{display:flex;justify-content:center;gap:4px;padding:16px;background:var(--tile)}
 .pp img{min-width:0;flex:0 1 160px;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .promos li img{display:none}
 .page .promos .box>h2{margin-top:0}
 
 @media (max-width:1060px){
-  .bn>b{font-size:20px}
+  .bn>b{font-size:24px}
   .purse{grid-template-columns:auto 1fr}
   .purse dl{grid-column:1/-1}
 }

@@ -40,7 +40,8 @@ export function Top({ find, onLogo }: { find: ReactNode; onLogo?: () => void }) 
         {find}
         <nav className="acts">
           <Link href="/lk" className="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg><div><span>{d?.role === "manager" ? MAN : d?.role === "guest" ? "Гость" : d ? (d.chief && headOf(d)?.name) || dealerOf(d).contact : " "}</span><b>{d?.role === "guest" ? "Стать дилером" : "Кабинет"}</b></div></Link>
-          <Link href="/cart" className="cart"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M1 2h4l3.500 13h12L24 6H6" /><circle cx="10" cy="20" r="1.8" /><circle cx="19" cy="20" r="1.8" /></svg><div><span>Корзина{n ? `, ${n} ${word(n, "позиция", "позиции", "позиций")}` : ""}</span><b>{rub(t === "r" ? 0 : calc(cart, t).sum)}</b></div>{n > 0 && <i>{n}</i>}</Link>
+          {d?.role === "dealer" && <Link href="/lk/fav" className="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.500A4.500 4.500 0 0112 7a4.500 4.500 0 018 2.500C20 15 12 20 12 20z" /></svg><div><b>Избранное</b></div>{d.fav.length > 0 && <i>{d.fav.length}</i>}</Link>}
+          <Link href="/cart" className="cart"><svg viewBox="0 0 26 24" aria-hidden="true"><path d="M1 2h4l3.500 13h12L24 6H6" /><circle cx="10" cy="20" r="1.8" /><circle cx="19" cy="20" r="1.8" /></svg><div><span>Корзина{n ? `, ${n} ${word(n, "позиция", "позиции", "позиций")}` : ""}</span><b>{n && t !== "r" ? rub(calc(cart, t).sum) : "Корзина"}</b></div>{n > 0 && <i>{n}</i>}</Link>
         </nav>
       </div>
     </header>

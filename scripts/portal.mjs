@@ -17,7 +17,7 @@ const cartN = () => p.locator(".clist li").count();
 const tour = p.locator("aside.tour"), next = async () => { const b = tour.getByText("Дальше", { exact: true }); await b.waitFor(); await b.click(); };
 const at = (n) => tour.getByText(`Шаг ${n} из 5`).waitFor();
 await go("/"); await tour.getByText("Начать").click(); await at(1); await p.locator("[data-tour]").waitFor(); await shot("tour-1");
-await p.locator("[data-tour]").click(); await at(2); await p.waitForSelector(".up tbody tr"); assert.match(await txt(".sumline"), /Нашли 6 из 7/); await shot("tour-2");
+await p.locator(".hand").waitFor(); assert.equal(await p.locator(".find input").inputValue(), "ключ разводной"); await p.locator("[data-tour]").click(); await at(2); await p.waitForSelector(".up tbody tr"); assert.match(await txt(".sumline"), /Нашли 6 из 7/); await shot("tour-2");
 await next(); await at(3); await shot("tour-3"); await next(); await at(4); await shot("tour-4"); await next(); await at(5); await next();
 await p.waitForURL(/doc\/schet/); assert.match(await txt(".doc h1"), /Счёт на оплату/); await tour.getByText("Готово").waitFor(); await shot("tour-5"); ok("путь на 2 минуты: от поиска до счёта");
 await go("/"); await p.locator(".to-tour").click(); await at(1); await go("/lk"); await tour.getByText("Вернуться к шагу").click(); await p.waitForURL(/\?q=/); await at(1);

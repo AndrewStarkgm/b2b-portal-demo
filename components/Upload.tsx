@@ -34,9 +34,10 @@ export default function Upload({ open }: { open: boolean }) {
     if (f.size > 5e6) return setErr("Файл больше 5 МБ.");
     try { await run(readTables(new Uint8Array(await f.arrayBuffer()), f.name)); } catch (e) { setErr((e as Error).message === "old" ? "Старый формат .xls или .doc. Сохраните файл как .xlsx или .docx." : "Не удалось прочитать файл. Подойдут .xlsx, .docx и .csv."); }
   }
-  // путь на 2 минуты, шаг 2: файл загружается сам
-  const tour = d?.tour === 2, first = useRef(false);
-  useEffect(() => { if (tour && !first.current) { first.current = true; take(sampleFile()); } if (!tour) first.current = false; });
+  // путь на 2 минуты, шаг 2: курсор «нажал» на загрузку, берём файл-образец вместо окна выбора
+  const pick = useRef(take);
+  pick.current = take;
+  useEffect(() => { const f = () => pick.current(sampleFile()); addEventListener("tour-file", f); return () => removeEventListener("tour-file", f); }, []);
   const good = hits?.filter((h) => h.p && h.on) ?? [], miss = hits?.filter((h) => !h.p) ?? [];
   const set = (i: number, x: Partial<Hit>) => setHits((h) => h!.map((y, k) => (k === i ? { ...y, ...x } : y)));
   return (
