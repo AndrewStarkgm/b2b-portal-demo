@@ -34,9 +34,10 @@ h1{font-size:36px;line-height:1.2;letter-spacing:-.01em}
 .foot>div{padding-block:32px 40px}
 .say p{border-radius:var(--R);padding:14px 22px}
 .veil{background:rgb(34 34 40/.45)}
-.shot{background:var(--tile);border-radius:var(--R);padding:20px;mix-blend-mode:normal}
-.thumbs button{background:var(--tile);border-color:transparent}
-.thumbs img,.shot{image-rendering:auto}
+/* у фото белый фон: приглушаем фото вместе с плиткой, чтобы не было белого квадрата */
+.shot{background:#fff;border-radius:var(--R);padding:20px;filter:brightness(.963)}
+.thumbs button{border-color:transparent;padding:0;overflow:hidden}
+.thumbs img{background:#fff;padding:4px;filter:brightness(.963)}
 .c-sp>*{border-radius:var(--r);padding-block:11px}
 .steps li{border-top-width:3px}
 .going{gap:16px}
@@ -112,7 +113,7 @@ h1{font-size:36px;line-height:1.2;letter-spacing:-.01em}
   .grid .st{margin-bottom:2px}
   .grid .buy{margin-top:4px}
   .clist li{padding-block:20px}
-  .clist img,.it img,.promos li img,.due li img,.set-c li img{background:var(--tile);border-radius:8px;padding:4px;mix-blend-mode:normal}
+  .clist img,.it img,.promos li img,.due li img,.set-c li img{background:#fff;border-radius:8px;padding:4px;filter:brightness(.963)}
   .it img{width:52px;height:52px}
   .cn a{font-weight:400}
   .sum.box,.box.sum{background:var(--soft);border-color:transparent;padding:28px}
