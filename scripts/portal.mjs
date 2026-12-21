@@ -1,8 +1,14 @@
 // Проверка портала на запущенном демо: node scripts/portal.mjs — галочки, корзина, файл, заказ, согласование, роли. Снимки в shots/.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { chromium } from "playwright-core";
 const U = process.env.DEMO_URL ?? "http://localhost:3100/demo/b2b";
+const part = process.env.PART; // 1 каталог, заказ и роли; 2 своя цена, согласование, чат, доставка, шаблоны; 3 телефон
+if (!part) { // без номера все три части идут одновременно, каждая в своём браузере
+  const codes = await Promise.all(["1", "2", "3"].map((x) => new Promise((done) => { const c = spawn(process.execPath, [process.argv[1]], { env: { ...process.env, PART: x } }); let out = ""; c.stdout.on("data", (d) => (out += d)); c.stderr.on("data", (d) => (out += d)); c.on("close", (code) => { console.log(`— часть ${x}\n${out.trim()}`); done(code); }); })));
+  process.exit(codes.some(Boolean) ? 1 : 0);
+}
 const br = await chromium.launch({ channel: "chrome", headless: true });
 const cx = await br.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }), p = await cx.newPage(), bad = [];
 p.on("console", (m) => { if (m.type() === "error") bad.push(m.text()); }); p.on("pageerror", (e) => bad.push(String(e))); p.on("response", (r) => { if (r.status() >= 400) bad.push(r.status() + " " + r.url()); });
@@ -12,9 +18,11 @@ const go = async (u) => { await p.goto(U + u); await p.waitForTimeout(700); };
 const role = async (r) => { await p.locator(".strip [role=group] button", { hasText: r }).click(); await p.waitForTimeout(600); };
 const tot = async (t) => n(await p.locator(".tots div", { hasText: t }).first().locator("dd").innerText());
 const cartN = () => p.locator(".clist li").count();
-
-// 0. путь на 2 минуты: пять раз «Дальше» от приглашения до счёта; сам нажал нужную кнопку — шаг тоже засчитан
+// путь на 2 минуты и подсказка
 const tour = p.locator("aside.tour"), next = async () => { const b = tour.getByText("Дальше", { exact: true }); await b.waitFor(); await b.click(); };
+
+if (part === "1") {
+// 0. путь на 2 минуты: пять раз «Дальше» от приглашения до счёта; сам нажал нужную кнопку — шаг тоже засчитан
 const at = (n) => tour.getByText(`Шаг ${n} из 5`).waitFor();
 await go("/"); await tour.getByText("Начать").click(); await at(1); await p.locator("[data-tour]").waitFor(); await shot("tour-1");
 await p.locator(".hand").waitFor(); assert.equal(await p.locator(".find input").inputValue(), "ключ разводной"); await p.locator("[data-tour]").click(); await at(2); await p.waitForSelector(".up tbody tr"); assert.match(await txt(".sumline"), /Нашли 6 из 7/); await shot("tour-2");
@@ -101,6 +109,9 @@ await role("Гость"); await go("/"); await p.waitForTimeout(500); assert.equ
 await go("/lk"); await p.locator(".sum .add").click(); await p.waitForTimeout(200); await role("Менеджер"); await go("/lk/requests"); await p.getByText("Открыть опт").first().click(); await go("/lk/dealers"); assert.ok(await p.getByText("Инструмент у дома").count()); ok("гость подал заявку, менеджер открыл опт");
 await p.getByText("Начать заново").click(); await p.waitForTimeout(600); await go("/cart"); assert.equal(await cartN(), 0); ok("сброс");
 
+}
+if (part === "2") {
+await go("/"); await tour.getByText("Посмотрю сам").click();
 // 6а. своя цена: просьба из корзины → цена менеджера → заказ в одно нажатие
 await go("/cart"); await p.getByText("Показать на примере").click(); await p.waitForSelector(".up tbody tr"); await p.locator(".up .add").click(); await p.waitForTimeout(300);
 assert.ok(await p.getByText("Свою цену можно запросить").count() || await p.getByText("Запросить свою цену").count());
@@ -164,6 +175,16 @@ await one.getByText("Заказать сейчас").click(); await p.waitForURL
 await go("/lk/orders"); await p.locator(".orders a").nth(3).click(); await p.waitForTimeout(500); await p.getByText("Сохранить как шаблон").click(); await p.getByLabel("Название шаблона").fill("молотки"); await p.locator(".saveset .btn").click(); await go("/lk/sets"); assert.equal(await p.locator(".set-c").count(), 3); // то же имя — обновили
 const first = p.locator(".set-c").first(); await first.getByText("Изменить").click(); await first.getByText("Удалить шаблон").click(); await p.waitForTimeout(200); assert.equal(await p.locator(".set-c").count(), 2); ok("шаблон из прошлого заказа, обновление и удаление");
 
+// 6е. второй показ: сразу по кнопке «Дальше», потом повтор на уже потраченных данных
+await go("/"); await p.getByText("Начать заново").click(); await p.waitForTimeout(600); await tour.getByText("Посмотрю сам").click();
+await p.locator(".foot").getByText("Скидка, согласование").click();
+for (const k of [1, 2, 3, 4]) { await tour.getByText(`Шаг ${k} из 4`).waitFor(); await next(); }
+await tour.getByText("теперь попробуйте сами").waitFor(); assert.match(await txt(".msgs"), /Когда приедет груз\?/); assert.equal(await p.locator(".spy").count(), 0);
+await go("/lk/orders"); assert.equal(await p.locator(".orders .badge.boss").count(), 0); await p.locator(".foot").getByText("Скидка, согласование").click();
+await p.waitForURL(/lk\/bids\/11/); await tour.getByText("Шаг 1 из 4").waitFor(); await p.getByText("Заказать по этой цене").waitFor(); await tour.getByText("Закончить").click(); ok("второй показ: скидка, директор, груз, чат; повторный запуск собирает демо заново");
+
+}
+if (part === "3") {
 // 7. телефон: лишней ширины нет
 const m = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), q = await m.newPage();
 q.on("pageerror", (e) => bad.push(String(e)));
@@ -185,6 +206,7 @@ await q.locator(".gobar a").click(); await q.waitForTimeout(300); await q.locato
 await q.locator(".dock a", { hasText: "Заказы" }).click(); await q.waitForSelector(".orders tbody tr"); await q.locator(".dock a", { hasText: "Каталог" }).click(); await q.waitForSelector(".cats-s"); await q.locator(".cats-s li button").nth(5).click(); await q.waitForTimeout(500); assert.match(await q.locator("h1").innerText(), /Лампы/);
 await q.locator(".vw").click(); assert.equal(await q.locator(".rows.m-list").count(), 1); await q.locator(".dock a", { hasText: "Главная" }).click(); await q.waitForTimeout(500); await q.waitForSelector(".banners");
 await q.locator(".again-s button").first().click(); await q.waitForTimeout(200); assert.equal(await q.locator(".dock i").innerText(), "1"); ok("телефон: заказ, нижнее меню, разделы, дозаказ с главной");
-for (const f of ["price-test", "price-filled", "orders-test"]) if (!process.env.KEEP) fs.rmSync(`data/${f}.xlsx`, { force: true });
+}
+if (part === "1") for (const f of ["price-test", "price-filled", "orders-test"]) if (!process.env.KEEP) fs.rmSync(`data/${f}.xlsx`, { force: true });
 assert.deepEqual(bad, []); ok("ошибок в браузере нет");
 await br.close();

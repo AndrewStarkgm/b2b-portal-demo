@@ -35,7 +35,8 @@ export type DB = {
   v: number; born: number; role: Role; dealer: string; view: boolean; last: number; chief: boolean; // chief — посетитель играет руководителя дилера
   dealers: Dealer[]; orders: Order[]; requests: Request[]; people: Record<string, Person[]>;
   carts: Record<string, Line[]>; fav: Line[]; sets: OrderSet[]; chats: Record<string, Msg[]>; seen: Record<string, number>; // переписка по дилерам; когда каждая сторона её читала
-  bids: Bid[]; tour: number; // путь на 2 минуты: 0 предложить, 1–5 шаг, 6 пройден, −1 закрыт
+  bids: Bid[]; tour: number; // путь на 2 минуты: 0 предложить, 1–5 шаг, 6 пройден, −1 закрыт; второй показ: 11–14 шаг, 15 пройден
+  trip?: { bid: string; boss: string; road: string }; // на чём идёт второй показ
 };
 export const ME = ["zav", "snab"]; // обе организации одного закупщика
 export const SELLER = { name: "ООО «ИнструментОпт»", inn: "0000000017", kpp: "000001001", addr: "660000, г. Красноярск, ул. Примерная, 1" };

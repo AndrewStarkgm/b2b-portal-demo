@@ -53,7 +53,7 @@ export const Offer = () => <div className="offer"><div><b>Покажем пор�
 export function Foot({ show = true, ...dock }: { show?: boolean; onHome?: () => void; onCats?: () => void; cats?: boolean; inner?: boolean }) {
   const t = useSay();
   return <>
-    <footer className="foot"><div>{show && <Offer />}<p>Демо B2B-портала от goodmg на Next.js. Марки, цены, остатки и компании вымышленные, обмен с 1С показан имитацией. <TourStart className="link">Путь на 2 минуты</TourStart> <Link href="/sources">Источники фото</Link> <a href="https://goodmg.ru/services/b2b-platform">О разработке порталов</a></p></div></footer>
+    <footer className="foot"><div>{show && <Offer />}<p>Демо B2B-портала от goodmg на Next.js. Марки, цены, остатки и компании вымышленные, обмен с 1С показан имитацией. <TourStart className="link">Путь на 2 минуты</TourStart> <TourStart className="link" more>Скидка, согласование, доставка и чат</TourStart> <Link href="/sources">Источники фото</Link> <a href="https://goodmg.ru/services/b2b-platform">О разработке порталов</a></p></div></footer>
     <Dock {...dock} />
     <div className="say" role="status" aria-live="polite">{t && <p>{t}</p>}</div>
   </>;

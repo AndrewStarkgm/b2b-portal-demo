@@ -315,12 +315,12 @@ aside.tour.left{right:auto;left:24px}
 .tour .line{margin:14px 0 0}
 [data-tour]{outline:3px solid var(--ink)!important;outline-offset:3px;box-shadow:0 0 0 8px var(--mark)!important}
 .rows [data-tour]{outline-offset:-1px;box-shadow:none!important}
-body:has(.doc) aside.tour{width:270px}
+body:has(.doc) aside.tour,body:has(.chatgrid) aside.tour{width:272px}
 body:has(.bulk) .tour{bottom:84px}
 @media print{.tour,.hand{display:none!important}}
 @media (max-width:820px){
   .to-tour{display:none}
-  aside.tour,body:has(.doc) aside.tour{left:8px;right:8px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom));padding:12px 14px}
+  aside.tour,body:has(.doc) aside.tour,body:has(.chatgrid) aside.tour{left:8px;right:8px;width:auto;bottom:calc(68px + env(safe-area-inset-bottom));padding:12px 14px}
   .tour b{font-size:16px}
   .tour p{font-size:13.5px;line-height:1.35}
   .tour .line{margin-top:10px}
